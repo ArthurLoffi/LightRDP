@@ -5,17 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
-- Add the errors `safety code commitment mismatch` and `safety code handshake failed: <detail>`. The joiner exits with `safety code handshake failed: timed out` when the safety code exchange does not finish 60 seconds after `connected` (spec 0009).
-
-### Changed
-- **BREAKING:** Derive the safety code from the two DTLS fingerprints and a random nonce from each client, and show it after the nonce exchange instead of right after `connected`. Clients from before this change cannot connect to clients with it (spec 0009).
-- Ignore `lightrdp:safety-code-confirmed` until the nonce exchange is done (spec 0009).
-
-### Security
-- Prevent a man in the middle from matching the safety code by searching for DTLS certificates until the codes on the two computers collide. Before the code is shown, the clients exchange random nonces with `lightrdp:commit:`, `lightrdp:nonce:` and `lightrdp:reveal:`, and the host checks the revealed nonce against the commitment (spec 0009).
-
-## [0.0.1] - 2026-11-21
+## [0.0.1] - 2026-11-29
 Git tag: `v0.0.1`.
 
 ### Added
@@ -28,6 +18,8 @@ Git tag: `v0.0.1`.
 - Add the signaling server (`cmd/server`), which registers clients by ID and relays offers, answers and ICE candidates over WebSocket.
 - Add the client (`cmd/client`) with the `-mode host|join`, `-id`, `-peer` and `-server` flags.
 - Send ICE candidates as soon as they are found (trickle ICE).
+- Add the errors `safety code commitment mismatch` and `safety code handshake failed: <detail>`. The joiner exits with `safety code handshake failed: timed out` when the safety code exchange does not finish 60 seconds after `connected` (spec 0009).
+- Add downloadable `lightrdp` releases for Windows and Linux (64-bit) on the GitHub Releases page: a `.zip` for Windows, a `.tar.gz`, `.deb` and `.rpm` for Linux, and `checksums.txt` with the SHA-256 of each file. Release builds print their release tag in `lightrdp version` (spec 0011).
 
 ### Changed
 - **BREAKING:** Replace `go run ./cmd/server` and `go run ./cmd/client` with `go run ./cmd/lightrdp server|host|join`, and remove `cmd/client` and `cmd/server` (spec 0008).
@@ -44,9 +36,12 @@ Git tag: `v0.0.1`.
 - **BREAKING:** Accept a connection on the host only with `y` or `Y` (`Accept? [y/N]`); `s` now refuses it. The texts inside `reject` and `error` payloads are now in English, so scripts or log filters that match the old Portuguese text must be updated (spec 0005).
 - Stop accepting connections automatically on the host (spec 0004).
 - Remove the need to copy and paste the offer and answer by hand.
+- **BREAKING:** Derive the safety code from the two DTLS fingerprints and a random nonce from each client, and show it after the nonce exchange instead of right after `connected`. Clients from before this change cannot connect to clients with it (spec 0009).
+- Ignore `lightrdp:safety-code-confirmed` until the nonce exchange is done (spec 0009).
 
 ### Security
 - Allow encrypting signaling traffic with TLS, and refuse unencrypted connections to other machines (spec 0006).
 - Let users detect, with the safety code, a DTLS fingerprint swapped in the SDP by a network attacker or a compromised signaling server (spec 0006).
 - Relay only `connect`, `offer`, `answer`, `candidate` and `reject` messages on the signaling server, so a client can no longer send fake server errors to another client.
 - Remove control characters and escape sequences from received chat messages before they are printed.
+- Prevent a man in the middle from matching the safety code by searching for DTLS certificates until the codes on the two computers collide. Before the code is shown, the clients exchange random nonces with `lightrdp:commit:`, `lightrdp:nonce:` and `lightrdp:reveal:`, and the host checks the revealed nonce against the commitment (spec 0009).

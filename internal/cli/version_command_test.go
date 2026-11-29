@@ -1,6 +1,10 @@
 package cli
 
-import "testing"
+import (
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
 
 func TestVersion(t *testing.T) {
 	res := runCommand(t, &fakeRuntime{}, "version")
@@ -13,5 +17,25 @@ func TestVersion(t *testing.T) {
 	}
 	if ExitCode(res.err) != exitOK {
 		t.Fatalf("Expected exit code %d, got: %d", exitOK, ExitCode(res.err))
+	}
+}
+
+func TestVersionInjectedAtBuildTime(t *testing.T) {
+	const injectedVersion = "v9.9.9"
+	binaryPath := filepath.Join(t.TempDir(), "lightrdp")
+
+	build := exec.Command("go", "build", "-trimpath",
+		"-ldflags", "-X LightRDP/internal/cli.Version="+injectedVersion,
+		"-o", binaryPath, "LightRDP/cmd/lightrdp")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("Expected build to succeed, got: %v\n%s", err, output)
+	}
+
+	output, err := exec.Command(binaryPath, "version").Output()
+	if err != nil {
+		t.Fatalf("Expected no error, got: %v", err)
+	}
+	if string(output) != "lightrdp "+injectedVersion+"\n" {
+		t.Fatalf("Expected 'lightrdp %s', got: %q", injectedVersion, output)
 	}
 }

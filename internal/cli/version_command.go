@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const Version = "v0.0.1"
+var Version = "v0.0.1"
 
 func newVersionCommand() *cobra.Command {
 	return &cobra.Command{
