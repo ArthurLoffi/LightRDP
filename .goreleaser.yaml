@@ -1,0 +1,68 @@
+version: 2
+
+project_name: lightrdp
+
+builds:
+  - id: lightrdp
+    main: ./cmd/lightrdp
+    binary: lightrdp
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X LightRDP/internal/cli.Version={{ .Tag }}
+    goos:
+      - linux
+      - windows
+    goarch:
+      - amd64
+
+archives:
+  - id: lightrdp
+    ids:
+      - lightrdp
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+nfpms:
+  - id: lightrdp
+    ids:
+      - lightrdp
+    package_name: lightrdp
+    vendor: LightRDP
+    maintainer: ArthurLoffi
+    homepage: https://github.com/ArthurLoffi/LightRDP
+    description: Lightweight remote help desk tool.
+    license: MIT
+    formats:
+      - deb
+      - rpm
+    bindir: /usr/bin
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/lightrdp/LICENSE
+      - src: README.md
+        dst: /usr/share/doc/lightrdp/README.md
+      - src: CHANGELOG.md
+        dst: /usr/share/doc/lightrdp/CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: git
+  sort: asc
+
+release:
+  draft: true
+  prerelease: auto

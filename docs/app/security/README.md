@@ -9,7 +9,7 @@ There are two protections, and both are needed:
 When the server accepts connections from the network, it must use a certificate. The server refuses to start on a network address without one.
 
 ### 1. Create the certificate
-On the server computer, in the project folder, replace `<SERVER_IP>` with its IP address on the network (for example `192.168.0.10`):
+On the server computer, in the folder where you run LightRDP, replace `<SERVER_IP>` with its IP address on the network (for example `192.168.0.10`):
 ```bash
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
   -keyout server.key -out server.crt -subj "/CN=LightRDP" \
@@ -25,15 +25,15 @@ To use a name instead of an IP, write `subjectAltName=DNS:<NAME>`, and use the s
 
 ### 2. Start the server with the certificate
 ```bash
-go run ./cmd/lightrdp server --bind <SERVER_IP> --cert server.crt --key server.key
+lightrdp server --bind <SERVER_IP> --cert server.crt --key server.key
 ```
 The server line shows `tls=true`.
 
 ### 3. Start the clients with the certificate
-On each client computer, with `server.crt` copied to the project folder:
+On each client computer, with `server.crt` copied to the folder where you run LightRDP:
 ```bash
-go run ./cmd/lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
-go run ./cmd/lightrdp join HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp join HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
 ```
 `--ca` tells the client to trust this certificate. Without it, the client only trusts certificates from public certificate authorities and refuses the self-signed one. The client always checks the certificate; there is no option to skip the check.
 

@@ -11,7 +11,7 @@ The client could not connect to the signaling server.
 - A firewall is blocking the server port.
 
 ## Possible solution
-- Start the server with `go run ./cmd/lightrdp server`.
+- Start the server with `lightrdp server`.
 - Check the address: it must be `wss://<SERVER_IP>:<PORT>/ws`. Use the server's network IP, not `localhost`, when connecting from another machine. `ws://` only works on the same computer.
 - When connecting from another machine, start the server with `--bind <SERVER_IP> --cert server.crt --key server.key`. See [Security](../app/security/README.md).
 - If the message ends with an `x509: ...` error, see [Server certificate not trusted](untrusted_certificate.md) or [Certificate does not match the server address](certificate_name_mismatch.md).

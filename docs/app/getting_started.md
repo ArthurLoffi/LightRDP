@@ -18,11 +18,66 @@ A session needs three parts:
 - Session history.
 
 ## Before you start
-- Install [Go](https://go.dev/dl/) 1.26.9 or newer on each computer.
+- Install LightRDP on each computer. See [Install](#install).
 - Install `openssl` on the server computer, to create its certificate.
-- Download the LightRDP project on each computer, and open a terminal in the project folder.
 - All computers must be on the same network.
 - Check the network rules in [Network](#network).
+
+## Install
+Download the files for your system from the [Releases page](https://github.com/ArthurLoffi/LightRDP/releases), together with `checksums.txt`. Replace `<VERSION>` below with the version you downloaded, for example `0.0.1`.
+
+| System | File |
+|---|---|
+| Windows (64-bit) | `lightrdp_<VERSION>_windows_amd64.zip` |
+| Linux (64-bit), any distribution | `lightrdp_<VERSION>_linux_amd64.tar.gz` |
+| Debian, Ubuntu | `lightrdp_<VERSION>_linux_amd64.deb` |
+| Fedora, RHEL, openSUSE | `lightrdp_<VERSION>_linux_amd64.rpm` |
+
+### Check the download
+In the folder with the downloaded files, check that they were not damaged:
+
+Linux:
+```
+sha256sum -c checksums.txt --ignore-missing
+```
+Each file must show `OK`.
+
+Windows (PowerShell):
+```
+$file = "lightrdp_<VERSION>_windows_amd64.zip"
+$expected = (Select-String -Path checksums.txt -Pattern $file -SimpleMatch).Line.Split(" ")[0]
+if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw "checksum mismatch" } else { "OK" }
+```
+It must show `OK`.
+
+If a file does not match, do not run it. Delete it and download it again.
+
+### Linux
+With the `.tar.gz`:
+```
+tar -xzf lightrdp_<VERSION>_linux_amd64.tar.gz
+./lightrdp version
+```
+With the `.deb` or `.rpm` package, which installs `lightrdp` for every user:
+```
+sudo apt install ./lightrdp_<VERSION>_linux_amd64.deb
+sudo dnf install ./lightrdp_<VERSION>_linux_amd64.rpm
+```
+
+### Windows
+In PowerShell:
+```
+Expand-Archive lightrdp_<VERSION>_windows_amd64.zip
+cd lightrdp_<VERSION>_windows_amd64
+.\lightrdp.exe version
+```
+LightRDP is not signed yet, so Windows may show "Windows protected your PC" the first time. Click **More info** and then **Run anyway** only if the file passed the check above.
+
+### Running the commands
+The steps below use `lightrdp`. Run it from the folder where you extracted it: `./lightrdp` on Linux (just `lightrdp` if you installed the package), `.\lightrdp.exe` on Windows.
+
+### From source
+To run from the project code instead, install [Go](https://go.dev/dl/) 1.26.9 or newer, download the project, open a terminal in its folder, and replace `lightrdp` with `go run ./cmd/lightrdp` in every command.
 
 ## 1. Start the server
 On the computer that will run the server, replace `<SERVER_IP>` with its IP address on the network (for example `192.168.0.10`).
@@ -33,11 +88,11 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
   -keyout server.key -out server.crt -subj "/CN=LightRDP" \
   -addext "subjectAltName=IP:<SERVER_IP>"
 ```
-Copy `server.crt` to the project folder of the host and of the client. It is public. Never copy `server.key`: it stays on the server computer. See [Security](security/README.md) for details.
+Copy `server.crt` to the folder where you run LightRDP on the host and on the client. It is public. Never copy `server.key`: it stays on the server computer. See [Security](security/README.md) for details.
 
 Then start the server:
 ```
-go run ./cmd/lightrdp server --bind <SERVER_IP> --cert server.crt --key server.key
+lightrdp server --bind <SERVER_IP> --cert server.crt --key server.key
 ```
 You will see a line with `signaling server listening` and `tls=true`. Leave this terminal open.
 
@@ -51,7 +106,7 @@ You will see a line with `signaling server listening` and `tls=true`. Leave this
 
 Example with another port:
 ```
-go run ./cmd/lightrdp server --bind <SERVER_IP> --port 9000 --cert server.crt --key server.key
+lightrdp server --bind <SERVER_IP> --port 9000 --cert server.crt --key server.key
 ```
 
 In the steps below, replace `<SERVER_IP>` with the same IP address.
@@ -59,7 +114,7 @@ In the steps below, replace `<SERVER_IP>` with the same IP address.
 ## 2. Start the host
 On the computer that will be accessed:
 ```
-go run ./cmd/lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
 ```
 You will see:
 ```
@@ -71,7 +126,7 @@ Tell the person who will connect the ID you chose (`HOST` in this example).
 ## 3. Connect to the host
 On the other computer:
 ```
-go run ./cmd/lightrdp join HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp join HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
 ```
 You will see:
 ```
@@ -129,7 +184,7 @@ You can now use the [Chat](chat/README.md). Nothing typed before this line is se
 
 If the server is on the same computer as the client and was started without `--bind`, you can leave out `--server`. If you changed the server port with `--port`, use the same port in `--server`.
 
-Every command shows its options, defaults and examples with `--help`, for example `go run ./cmd/lightrdp join --help`. `go run ./cmd/lightrdp version` shows the version.
+Every command shows its options, defaults and examples with `--help`, for example `lightrdp join --help`. `lightrdp version` shows the version.
 
 ## Ending a session
 Press `Ctrl+C` in the terminal of the host or the client.

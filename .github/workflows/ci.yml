@@ -27,3 +27,13 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test ./...
+      - name: Check GoReleaser config
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de
+        with:
+          version: v2.20.3
+          args: check
+      - name: Build release snapshot
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de
+        with:
+          version: v2.20.3
+          args: release --snapshot --clean
