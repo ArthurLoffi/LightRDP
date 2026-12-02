@@ -54,7 +54,7 @@ Facts from the current code that shape the design:
    - `--auto-cert` is used with `--bind` `0.0.0.0`, `::` or empty, without `--cert-host`;
    - the value is not an IP address or a host name, or is `0.0.0.0` or `::`.
 4. The files are `server.crt` and `server.key` in the current working folder. If neither exists, the server creates them before listening:
-   - Key: ECDSA P-256, PEM (`PRIVATE KEY`, PKCS #8), created with exclusive create so an existing file is never overwritten, mode `0600` on Linux and an ACL limited to the current user on Windows, set before the key is written.
+   - Key: ECDSA P-256, PEM (`PRIVATE KEY`, PKCS #8), created with exclusive create so an existing file is never overwritten, mode `0600` on Linux and an ACL limited to the current user on Windows, set when the file is created.
    - Certificate: self-signed, `CN=LightRDP`, random 128-bit serial number, valid from the creation time for 90 days, key usage digital signature, extended key usage server auth, not a CA, PEM (`CERTIFICATE`), mode `0644`.
    - A failure after the key file is created removes the files this call created.
 5. If both files exist, are a valid PEM pair whose key matches the certificate, the certificate is valid now, and it covers the certificate address, the server uses them and creates nothing.
@@ -104,7 +104,7 @@ lightrdp join HOST --server wss://192.168.0.10:8080/ws --ca server.crt
   - `LoadOrCreateCertificate(dir, host string, now time.Time) (AutoCertificate, error)`: loads the existing pair, checks it, backs up and replaces it when it does not fit, or creates a new one.
   - `AutoCertificate` holds the cert and key paths, the fingerprint, the expiry date, whether it was created, and the replacement reason and backup files, for the log lines.
   - Writing uses `os.OpenFile` with `O_CREATE|O_EXCL|O_WRONLY`. Backups use `os.Link` then `os.Remove`, so an existing backup is never overwritten.
-- `internal/server/key_file_windows.go` / `key_file_other.go`: `restrictKeyFile(path)` sets a protected DACL with one ACE for the current user on Windows (`golang.org/x/sys/windows`), and does nothing elsewhere (the file is created with mode `0600`).
+- `internal/server/key_file_windows.go` / `key_file_other.go`: `createKeyFile(path)` creates the key file with `CREATE_NEW` and a protected DACL with one ACE for the current user already set on Windows (`golang.org/x/sys/windows`), and with `O_CREATE|O_EXCL` and mode `0600` elsewhere.
 - `internal/server/listen.go`: `ListenConfig` gets `AutoCert` and `CertHost`. `ValidateListenConfig(cfg ListenConfig)` checks the new rules. `Listen` calls `LoadOrCreateCertificate` with the working folder before `net.Listen`, logs the result, and passes the paths to the unchanged `Serve`.
 - `internal/cli/server_command.go`: new flags, help text and example. A certificate error before listening is a runtime error (exit code 1).
 - `now` and `dir` are parameters so tests use a temporary folder and fixed times.

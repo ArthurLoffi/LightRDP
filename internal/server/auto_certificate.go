@@ -215,13 +215,8 @@ func createCertificatePair(certFile, keyFile, host string, now time.Time) (*x509
 }
 
 func writeKeyFile(path string, data []byte) error {
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	file, err := createKeyFile(path)
 	if err != nil {
-		return &autoCertificateError{action: "write", file: path, err: err}
-	}
-	if err := restrictKeyFile(path); err != nil {
-		file.Close()
-		os.Remove(path)
 		return &autoCertificateError{action: "write", file: path, err: err}
 	}
 	return finishNewFile(file, path, data)
