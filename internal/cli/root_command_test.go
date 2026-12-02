@@ -118,7 +118,7 @@ func TestOldSingleDashFlags(t *testing.T) {
 func TestHelpOfEveryCommand(t *testing.T) {
 	cases := map[string][]string{
 		"":        {"lightrdp [command]", "Examples:", "lightrdp join HOST"},
-		"server":  {"lightrdp server [flags]", "Examples:", "--bind string", `(default "127.0.0.1")`, "--port int", "(default 8080)", "--cert string", "--key string", "--debug"},
+		"server":  {"lightrdp server [flags]", "Examples:", "--bind string", `(default "127.0.0.1")`, "--port int", "(default 8080)", "--cert string", "--key string", "--debug", "--auto-cert", "--cert-host string", "lightrdp server --bind 192.168.0.10 --auto-cert"},
 		"host":    {"lightrdp host [flags]", "Examples:", "--server string", `(default "ws://localhost:8080/ws")`, "--ca string", "--id string"},
 		"join":    {"lightrdp join HOST_ID [flags]", "Examples:", "lightrdp join HOST", "--server string", "--ca string", "--id string"},
 		"version": {"lightrdp version [flags]", "Examples:"},

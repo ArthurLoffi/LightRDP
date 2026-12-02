@@ -19,7 +19,6 @@ A session needs three parts:
 
 ## Before you start
 - Install LightRDP on each computer. See [Install](#install).
-- Install `openssl` on the server computer, to create its certificate.
 - All computers must be on the same network.
 - Check the network rules in [Network](#network).
 
@@ -82,19 +81,26 @@ To run from the project code instead, install [Go](https://go.dev/dl/) 1.26.9 or
 ## 1. Start the server
 On the computer that will run the server, replace `<SERVER_IP>` with its IP address on the network (for example `192.168.0.10`).
 
-First create the certificate that encrypts the connection to the server:
+Start the server with `--auto-cert`, so it creates the certificate that encrypts the connection:
 ```
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
-  -keyout server.key -out server.crt -subj "/CN=LightRDP" \
-  -addext "subjectAltName=IP:<SERVER_IP>"
+lightrdp server --bind <SERVER_IP> --auto-cert
 ```
-Copy `server.crt` to the folder where you run LightRDP on the host and on the client. It is public. Never copy `server.key`: it stays on the server computer. See [Security](security/README.md) for details.
+The first time, the server creates `server.crt` and `server.key` in the folder where you run it, and shows:
+```
+level=INFO msg="created TLS certificate" cert=<FOLDER>/server.crt sha256=3F:A1:...:9C expires=<DATE>
+level=INFO msg="copy the certificate (not the key) to every client and pass it with --ca" cert=<FOLDER>/server.crt
+level=INFO msg="signaling server listening" addr=<SERVER_IP>:8080 path=/ws tls=true
+```
+Copy `server.crt` to the folder where you run LightRDP on the host and on the client. It is public. Never copy `server.key`: it stays on the server computer. Leave this terminal open.
 
-Then start the server:
+Next time, start the server from the same folder: it shows `using TLS certificate` and keeps the same certificate, so the clients do not need a new copy. The certificate is valid for 90 days. The server does not replace it while it is running: restart it before the expiry date. On the next start after it expires, or after `--bind` changes, the server creates a new one, keeps the old files as `server.crt.bak-<DATE>-<TIME>` and `server.key.bak-<DATE>-<TIME>`, and shows `replaced TLS certificate: every client needs the new certificate`. Then copy the new `server.crt` to the clients again.
+
+To listen on every network connection of the computer, use `--bind 0.0.0.0` and give the address the clients use in `--cert-host`:
 ```
-lightrdp server --bind <SERVER_IP> --cert server.crt --key server.key
+lightrdp server --bind 0.0.0.0 --auto-cert --cert-host <SERVER_IP>
 ```
-You will see a line with `signaling server listening` and `tls=true`. Leave this terminal open.
+
+You can also create the certificate yourself with `openssl` and use `--cert` and `--key`. See [Security](security/README.md).
 
 | Option | What it does | Default |
 |---|---|---|
@@ -102,11 +108,13 @@ You will see a line with `signaling server listening` and `tls=true`. Leave this
 | `--port` | Port the server listens on. | `8080` |
 | `--cert` | Certificate file. Encrypts connections (`wss://`). Required with `--key` when `--bind` is not `127.0.0.1`, `::1` or `localhost`. | none |
 | `--key` | Private key file of the certificate. Required with `--cert`. | none |
+| `--auto-cert` | Creates `server.crt` and `server.key` in the current folder if they are missing or no longer fit, and serves `wss://` with them. Cannot be used with `--cert` or `--key`. | `false` |
+| `--cert-host` | IP address or name the clients use in `--server`, written in the `--auto-cert` certificate. Required with `--auto-cert` when `--bind` is `0.0.0.0` or `::`. | the `--bind` address |
 | `--debug` | Shows more detailed messages. | `false` |
 
 Example with another port:
 ```
-lightrdp server --bind <SERVER_IP> --port 9000 --cert server.crt --key server.key
+lightrdp server --bind <SERVER_IP> --port 9000 --auto-cert
 ```
 
 In the steps below, replace `<SERVER_IP>` with the same IP address.
@@ -220,6 +228,7 @@ Press `Ctrl+C` in the server terminal to stop the server.
 | `error: transport: insecure server URL ws://<ADDRESS>/ws: use wss://` | [Insecure server address](../errors/insecure_server_url.md) |
 | `error: transport: dial wss://... x509: certificate signed by unknown authority` | [Server certificate not trusted](../errors/untrusted_certificate.md) |
 | `error: transport: dial wss://... x509: certificate is valid for <NAME>, not <ADDRESS>` | [Certificate does not match the server address](../errors/certificate_name_mismatch.md) |
+| `error: transport: dial wss://... x509: certificate has expired or is not yet valid` | [Server certificate expired or not yet valid](../errors/certificate_expired.md) |
 | `error: --ca: ...` | [Invalid certificate file](../errors/invalid_ca_file.md) |
 | `error: transport: dial ...` | [Cannot reach the signaling server](../errors/server_unreachable.md) |
 | `error: server: id already registered` | [ID already registered](../errors/id_already_registered.md) |
@@ -235,5 +244,10 @@ Press `Ctrl+C` in the server terminal to stop the server.
 | Server: `--cert and --key must be used together` | [Certificate or key missing](../errors/tls_flags_incomplete.md) |
 | Server: `--cert and --key are required when --bind is not a loopback address` | [Encryption required on the network](../errors/tls_required.md) |
 | Server: `server stopped err=... tls: ...` | [Server cannot load the certificate](../errors/server_tls_files.md) |
+| Server: `--auto-cert cannot be used with --cert or --key` | [Automatic certificate used with --cert or --key](../errors/auto_cert_with_cert_flags.md) |
+| Server: `--auto-cert requires --cert-host when --bind is 0.0.0.0 or ::` | [Address for the automatic certificate missing](../errors/cert_host_required.md) |
+| Server: `--cert-host must be an IP address or a host name` | [Invalid certificate address](../errors/invalid_cert_host.md) |
+| Server: `--cert-host requires --auto-cert` | [Certificate address without automatic certificate](../errors/cert_host_without_auto_cert.md) |
+| Server: `error: auto certificate: ...` | [Automatic certificate files cannot be used](../errors/auto_certificate_files.md) |
 
 All known errors are listed in [Known errors](../errors/README.md).

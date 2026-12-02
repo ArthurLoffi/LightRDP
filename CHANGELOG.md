@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Add `--auto-cert` to `lightrdp server` to create a self-signed certificate (`server.crt`) and key (`server.key`) in the current folder, valid for 90 days, and serve `wss://` with them without `openssl`. Later starts reuse the same files, and the server shows the certificate path, its SHA-256 fingerprint and expiry date. A certificate that expired, no longer matches the address or is damaged is replaced by a new one, and the old files are kept as `.bak-<DATE>-<TIME>` backups.
+- Add `--cert-host` to `lightrdp server` to choose the address written in the `--auto-cert` certificate. It is required with `--auto-cert` when `--bind` is `0.0.0.0` or `::`.
+
 ## [0.0.1] - 2026-11-29
 Git tag: `v0.0.1`.
 
