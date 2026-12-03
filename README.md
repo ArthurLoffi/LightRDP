@@ -7,14 +7,11 @@
 ## Quick start
 Download LightRDP for Windows or Linux from the [Releases page](https://github.com/ArthurLoffi/LightRDP/releases) on each machine and check it against `checksums.txt`. See [Install](docs/app/getting_started.md#install). On Linux run it as `./lightrdp`, on Windows as `.\lightrdp.exe`.
 
-1. On the server machine, create a certificate with its IP address and start the server:
+1. On the server machine, start the server with its IP address. `--auto-cert` creates `server.crt` and `server.key` in the current folder (and reuses them next time):
 ```
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
-  -keyout server.key -out server.crt -subj "/CN=LightRDP" \
-  -addext "subjectAltName=IP:<SERVER_IP>"
-lightrdp server --bind <SERVER_IP> --cert server.crt --key server.key
+lightrdp server --bind <SERVER_IP> --auto-cert
 ```
-Copy `server.crt` to the other machines. `server.key` stays on the server.
+Copy `server.crt` to the other machines. `server.key` stays on the server. To use your own certificate from `openssl` instead, see [Security](docs/app/security/README.md).
 
 2. On the host (the machine that will be accessed):
 ```

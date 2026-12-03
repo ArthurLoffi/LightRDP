@@ -93,7 +93,7 @@ func TestValidateListenConfig(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		err := ValidateListenConfig(c.bind, c.cert, c.key)
+		err := ValidateListenConfig(ListenConfig{Bind: c.bind, CertFile: c.cert, KeyFile: c.key})
 		got := ""
 		if err != nil {
 			got = err.Error()

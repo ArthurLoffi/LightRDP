@@ -9,7 +9,7 @@ The server uses a self-signed certificate, or one from a private certificate aut
 
 ## Possible solution
 - Copy the server's `server.crt` file to this computer and pass it with `--ca server.crt`. See [Security](../app/security/README.md).
-- Make sure the file is the one the server is using now. If the certificate was created again, copy the new one.
+- Make sure the file is the one the server is using now. If the certificate was created again, copy the new one. A server started with `--auto-cert` logs `replaced TLS certificate` when it created a new one.
 - If you already pass the right file and still see this error, do not use that network.
 
-_Documented on: 2026-11-18 (updated 2026-11-21)_
+_Documented on: 2026-11-18 (updated 2026-12-01)_

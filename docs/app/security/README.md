@@ -9,7 +9,20 @@ There are two protections, and both are needed:
 When the server accepts connections from the network, it must use a certificate. The server refuses to start on a network address without one.
 
 ### 1. Create the certificate
-On the server computer, in the folder where you run LightRDP, replace `<SERVER_IP>` with its IP address on the network (for example `192.168.0.10`):
+The easiest way is to let the server create it. On the server computer, in the folder where you run LightRDP, replace `<SERVER_IP>` with its IP address on the network (for example `192.168.0.10`):
+```bash
+lightrdp server --bind <SERVER_IP> --auto-cert
+```
+The server creates two files in that folder, and reuses them every time it starts from the same folder:
+- `server.crt`: the certificate. It is public. Copy it to every computer that runs a client. The server shows its path, its SHA-256 fingerprint (of the certificate itself, not of the file) and its expiry date.
+- `server.key`: the private key. Keep it only on the server computer and never share it. On Linux only your user can read it (permissions `0600`); on Windows only your user has access to it. The server never shows its content.
+
+The certificate is valid for 90 days and only for the address in `--bind`, or in `--cert-host` (required with `--bind 0.0.0.0` or `::`). Use the same address in the clients' `--server`. The server does not replace the certificate while it is running. On the next start after the certificate expires, the address changes, or one of the files is missing or damaged, the server creates a new pair, keeps the old files as `server.crt.bak-<DATE>-<TIME>` and `server.key.bak-<DATE>-<TIME>` (it never overwrites a file), and shows `replaced TLS certificate: every client needs the new certificate`. Copy the new `server.crt` to every client.
+
+Copy `server.crt` over a channel you trust (for example a USB drive, or in person). Someone who swaps the file while it is copied can read and change the connection to the server.
+
+#### Create it yourself with openssl
+If you prefer, create the files with `openssl`:
 ```bash
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
   -keyout server.key -out server.crt -subj "/CN=LightRDP" \
@@ -24,6 +37,7 @@ The certificate is valid for 365 days and only for the IP address written in it.
 To use a name instead of an IP, write `subjectAltName=DNS:<NAME>`, and use the same name in `--server`.
 
 ### 2. Start the server with the certificate
+With the automatic certificate, step 1 already started the server. With your own files:
 ```bash
 lightrdp server --bind <SERVER_IP> --cert server.crt --key server.key
 ```
