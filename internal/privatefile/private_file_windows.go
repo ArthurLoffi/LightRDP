@@ -1,6 +1,6 @@
 //go:build windows
 
-package server
+package privatefile
 
 import (
 	"os"
@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func createKeyFile(path string) (*os.File, error) {
+func Create(path string) (*os.File, error) {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		return nil, err

@@ -91,16 +91,16 @@ level=INFO msg="created TLS certificate" cert=<FOLDER>/server.crt sha256=3F:A1:.
 level=INFO msg="copy the certificate (not the key) to every client and pass it with --ca" cert=<FOLDER>/server.crt
 level=INFO msg="signaling server listening" addr=<SERVER_IP>:8080 path=/ws tls=true
 ```
-Copy `server.crt` to the folder where you run LightRDP on the host and on the client. It is public. Never copy `server.key`: it stays on the server computer. Leave this terminal open.
+Write down the `sha256=` value: the host and the client show the same value on their first connection, so you can check that they reached this server. Never copy `server.key`: it stays on the server computer. Leave this terminal open.
 
-Next time, start the server from the same folder: it shows `using TLS certificate` and keeps the same certificate, so the clients do not need a new copy. The certificate is valid for 90 days. The server does not replace it while it is running: restart it before the expiry date. On the next start after it expires, or after `--bind` changes, the server creates a new one, keeps the old files as `server.crt.bak-<DATE>-<TIME>` and `server.key.bak-<DATE>-<TIME>`, and shows `replaced TLS certificate: every client needs the new certificate`. Then copy the new `server.crt` to the clients again.
+Next time, start the server from the same folder: it shows `using TLS certificate` and keeps the same certificate, so the clients do not need a new copy. The certificate is valid for 90 days. The server does not replace it while it is running: restart it before the expiry date. On the next start after it expires, or after `--bind` changes, the server creates a new one, keeps the old files as `server.crt.bak-<DATE>-<TIME>` and `server.key.bak-<DATE>-<TIME>`, and shows `replaced TLS certificate: every client needs the new certificate`. The clients then ask whether to trust the new certificate on their next connection (clients started with `--ca` need the new `server.crt`).
 
 To listen on every network connection of the computer, use `--bind 0.0.0.0` and give the address the clients use in `--cert-host`:
 ```
 lightrdp server --bind 0.0.0.0 --auto-cert --cert-host <SERVER_IP>
 ```
 
-You can also create the certificate yourself with `openssl` and use `--cert` and `--key`. See [Security](security/README.md).
+You can also create the certificate yourself with `openssl` and use `--cert` and `--key`. The server then shows `using TLS certificate` with its `sha256=` and expiry date. See [Security](security/README.md).
 
 | Option | What it does | Default |
 |---|---|---|
@@ -122,9 +122,17 @@ In the steps below, replace `<SERVER_IP>` with the same IP address.
 ## 2. Start the host
 On the computer that will be accessed:
 ```
-lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws
 ```
-You will see:
+The first time, the host saves the server certificate in `known_servers/servers`, in the folder where you run it, and shows:
+```
+New server <SERVER_IP>:8080: saved its certificate in known_servers/servers
+SHA-256: 3F:A1:...:9C
+Check that the server shows the same sha256. If it does not, delete that line from known_servers/servers and do not use this network.
+```
+Check that `SHA-256` is the same as the `sha256=` shown by the server. If it is not, press `Ctrl+C`, delete that line and do not use this network. Next time, the host checks the certificate and does not show this again. If the server certificate changes, the host asks `Trust the new certificate? [y/N]`: see [Server certificate changed](../errors/server_certificate_changed.md). Instead of saving the certificate, you can copy the server's `server.crt` and add `--ca server.crt`. See [Security](security/README.md).
+
+Then you will see:
 ```
 Connected to server as "HOST"
 Waiting for connections...
@@ -134,9 +142,9 @@ Tell the person who will connect the ID you chose (`HOST` in this example).
 ## 3. Connect to the host
 On the other computer:
 ```
-lightrdp join HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp join HOST --server wss://<SERVER_IP>:8080/ws
 ```
-You will see:
+The first time, the client also saves the server certificate and shows its `SHA-256`: check it against the server, as on the host. Then you will see:
 ```
 Connected to server as "<YOUR_ID>"
 Request sent to "HOST"
@@ -188,7 +196,7 @@ You can now use the [Chat](chat/README.md). Nothing typed before this line is se
 |---|---|---|
 | `--id` | Your ID on the server. If left empty, a random 6-character ID is created, for example `FO3TFX`. | random |
 | `--server` | Address of the server. Use `wss://` for a server on another computer. `ws://` is only accepted for the same computer (`localhost`, `127.0.0.1`, `::1`). | `ws://localhost:8080/ws` |
-| `--ca` | Certificate file to trust for `wss://`, for example the server's `server.crt`. Needed when the server uses a self-signed certificate. | none |
+| `--ca` | Certificate file to trust for `wss://`, for example the server's `server.crt`. Without it, a self-signed server certificate is saved in `known_servers/servers` on the first connection and checked on the next ones. With it, `known_servers/servers` is not used. | none |
 
 If the server is on the same computer as the client and was started without `--bind`, you can leave out `--server`. If you changed the server port with `--port`, use the same port in `--server`.
 
@@ -226,6 +234,11 @@ Press `Ctrl+C` in the server terminal to stop the server.
 |---|---|
 | `Error: accepts 1 arg(s), received 0`, `Error: unknown command ...` or `Error: unknown flag: ...` | [Invalid arguments](../errors/invalid_arguments.md) |
 | `error: transport: insecure server URL ws://<ADDRESS>/ws: use wss://` | [Insecure server address](../errors/insecure_server_url.md) |
+| `WARNING: the certificate of the server <ADDRESS> changed.` or `error: server certificate for <ADDRESS> changed: ...` | [Server certificate changed](../errors/server_certificate_changed.md) |
+| `WARNING: the certificate of the server <ADDRESS> expired or is not valid yet.`, `... is not valid for this address.`, or the same as `error: server certificate for <ADDRESS> ...` | [Saved server certificate expired or for another address](../errors/server_certificate_not_valid.md) |
+| `error: server certificate not trusted by the user` | [Server certificate not trusted by the user](../errors/certificate_not_trusted_by_user.md) |
+| `error: known servers: read ...` or `error: known servers: write ...` | [Known servers file cannot be used](../errors/known_servers_file.md) |
+| `error: known servers: <FILE> line <N>: invalid entry` | [Invalid line in the known servers file](../errors/known_servers_invalid_entry.md) |
 | `error: transport: dial wss://... x509: certificate signed by unknown authority` | [Server certificate not trusted](../errors/untrusted_certificate.md) |
 | `error: transport: dial wss://... x509: certificate is valid for <NAME>, not <ADDRESS>` | [Certificate does not match the server address](../errors/certificate_name_mismatch.md) |
 | `error: transport: dial wss://... x509: certificate has expired or is not yet valid` | [Server certificate expired or not yet valid](../errors/certificate_expired.md) |

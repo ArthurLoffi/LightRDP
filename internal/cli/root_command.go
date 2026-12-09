@@ -13,7 +13,7 @@ import (
 
 type ListenFunc func(cfg server.ListenConfig) error
 
-type ConnectFunc func(serverURL string, tlsConfig *tls.Config, mode, selfID, hostID string) error
+type ConnectFunc func(serverURL string, tlsConfig *tls.Config, knownServersFile, mode, selfID, hostID string) error
 
 type Runtime struct {
 	Listen  ListenFunc

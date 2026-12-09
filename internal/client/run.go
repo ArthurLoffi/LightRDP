@@ -13,7 +13,6 @@ import (
 	"github.com/pion/webrtc/v5"
 
 	"LightRDP/internal/config"
-	"LightRDP/internal/transport"
 )
 
 var URLS = []string{"stun:stun.l.google.com:19302"}
@@ -39,11 +38,12 @@ func LoadTLSConfig(caFile string) (*tls.Config, error) {
 	return cfg, nil
 }
 
-func Run(serverURL string, tlsConfig *tls.Config, mode, selfID, hostID string) error {
+func Run(serverURL string, tlsConfig *tls.Config, knownServersFile, mode, selfID, hostID string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	conn, err := transport.Dial(ctx, serverURL, tlsConfig)
+	lines := stdinLines()
+	conn, err := newServerTrust(knownServersFile, lines).connect(ctx, serverURL, tlsConfig)
 	if err != nil {
 		return err
 	}
@@ -63,7 +63,7 @@ func Run(serverURL string, tlsConfig *tls.Config, mode, selfID, hostID string) e
 	}
 	fmt.Printf("Connected to server as %q\n", selfID)
 
-	s.lines = stdinLines()
+	s.lines = lines
 	if mode == "host" {
 		fmt.Println("Waiting for connections...")
 	} else {

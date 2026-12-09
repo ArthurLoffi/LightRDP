@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"LightRDP/internal/fingerprint"
 	"LightRDP/internal/transport"
 )
 
@@ -201,5 +202,62 @@ func TestListenReturnsStoppedErrorOnBadTLSFiles(t *testing.T) {
 		}
 	case <-time.After(testTimeout):
 		t.Fatal("Expected Listen to fail before timeout")
+	}
+}
+
+func TestListenWithCertificateFilesLogsFingerprint(t *testing.T) {
+	certFile, keyFile, cert := writeTestCertificate(t)
+	keyPEM, err := os.ReadFile(keyFile)
+	if err != nil {
+		t.Fatalf("Expected key file, got: %v", err)
+	}
+
+	logs, err := listenUntilPortError(t, ListenConfig{Bind: "127.0.0.1", CertFile: certFile, KeyFile: keyFile})
+	var stopped *StoppedError
+	if !errors.As(err, &stopped) {
+		t.Fatalf("Expected StoppedError from the busy port, got: %v", err)
+	}
+
+	wantFields := []string{
+		`msg="using TLS certificate"`,
+		"cert=" + certFile,
+		"sha256=" + fingerprint.Of(cert.Raw),
+		"expires=" + cert.NotAfter.UTC().Format("2006-01-02"),
+		"tls=true",
+	}
+	for _, want := range wantFields {
+		if !strings.Contains(logs, want) {
+			t.Fatalf("Expected %q in the logs, got: %q", want, logs)
+		}
+	}
+	assertNoKeyInLogs(t, logs, keyPEM)
+}
+
+func TestListenWithUnreadableCertificateLogsNoFingerprint(t *testing.T) {
+	dir := t.TempDir()
+	certFile := filepath.Join(dir, "server.crt")
+	if err := os.WriteFile(certFile, []byte("not pem"), 0o600); err != nil {
+		t.Fatalf("Expected file written, got: %v", err)
+	}
+	_, keyFile, _ := writeTestCertificate(t)
+
+	result := make(chan error, 1)
+	stderr := captureStderr(t)
+	go func() {
+		result <- Listen(ListenConfig{Bind: "127.0.0.1", Port: 0, CertFile: certFile, KeyFile: keyFile})
+	}()
+
+	select {
+	case err := <-result:
+		var stopped *StoppedError
+		if !errors.As(err, &stopped) || !strings.Contains(err.Error(), "tls: ") {
+			t.Fatalf("Expected the existing TLS load error, got: %v", err)
+		}
+	case <-time.After(testTimeout):
+		t.Fatal("Expected Listen to fail before timeout")
+	}
+	logs, _ := os.ReadFile(stderr.Name())
+	if strings.Contains(string(logs), "using TLS certificate") || strings.Contains(string(logs), "sha256=") {
+		t.Fatalf("Expected no fingerprint for an unreadable certificate, got: %q", logs)
 	}
 }
