@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"log/slog"
 	"net"
@@ -13,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"LightRDP/internal/fingerprint"
 	"LightRDP/internal/transport"
 )
 
@@ -44,6 +47,8 @@ func Listen(cfg ListenConfig) error {
 		}
 		logAutoCertificate(log, auto)
 		certFile, keyFile = auto.CertFile, auto.KeyFile
+	} else if certFile != "" {
+		logCertificateFile(log, certFile)
 	}
 
 	srv := NewHTTPServer(addr, log)
@@ -120,6 +125,31 @@ func logAutoCertificate(log *slog.Logger, auto AutoCertificate) {
 	}
 	log.Info(message, "cert", auto.CertFile, "sha256", auto.Fingerprint, "expires", auto.NotAfter.UTC().Format(certificateDateLayout))
 	log.Info("copy the certificate (not the key) to every client and pass it with --ca", "cert", auto.CertFile)
+}
+
+func logCertificateFile(log *slog.Logger, certFile string) {
+	cert, err := readLeafCertificate(certFile)
+	if err != nil {
+		return
+	}
+	log.Info("using TLS certificate", "cert", certFile, "sha256", fingerprint.Of(cert.Raw), "expires", cert.NotAfter.UTC().Format(certificateDateLayout))
+}
+
+func readLeafCertificate(certFile string) (*x509.Certificate, error) {
+	rest, err := os.ReadFile(certFile)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			return nil, errors.New("no certificate in " + certFile)
+		}
+		if block.Type == "CERTIFICATE" {
+			return x509.ParseCertificate(block.Bytes)
+		}
+	}
 }
 
 func AutoCertificateHost(bind, certHost string) string {

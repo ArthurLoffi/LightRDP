@@ -7,6 +7,7 @@
 *.dll
 *.so
 *.dylib
+lightrdp
 
 # Test binary, built with `go test -c`
 *.test
@@ -39,3 +40,6 @@ go.work.sum
 
 # GoReleaser output
 dist/
+
+# Server certificates saved by the client (trust on first use)
+known_servers/

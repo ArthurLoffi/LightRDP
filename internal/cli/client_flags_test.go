@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"LightRDP/internal/client"
 )
 
 var generatedIDFormat = regexp.MustCompile(`^[A-Z2-7]{6}$`)
@@ -76,6 +78,9 @@ func TestHostDefaults(t *testing.T) {
 		t.Fatalf("Expected system roots, got: %+v", call.tlsConfig.RootCAs)
 	}
 	expectVerifyingTLSConfig(t, call.tlsConfig)
+	if call.knownFile != client.KnownServersFile {
+		t.Fatalf("Expected known servers file %q without --ca, got: %q", client.KnownServersFile, call.knownFile)
+	}
 }
 
 func TestHostFlags(t *testing.T) {
@@ -94,6 +99,9 @@ func TestHostFlags(t *testing.T) {
 		t.Fatal("Expected extra trusted certificates, got: nil RootCAs")
 	}
 	expectVerifyingTLSConfig(t, call.tlsConfig)
+	if call.knownFile != "" {
+		t.Fatalf("Expected no known servers file with --ca, got: %q", call.knownFile)
+	}
 }
 
 func TestHostRejectsArguments(t *testing.T) {
@@ -124,6 +132,9 @@ func TestJoinDefaults(t *testing.T) {
 		t.Fatalf("Expected generated 6-character ID, got: %q", call.selfID)
 	}
 	expectVerifyingTLSConfig(t, call.tlsConfig)
+	if call.knownFile != client.KnownServersFile {
+		t.Fatalf("Expected known servers file %q without --ca, got: %q", client.KnownServersFile, call.knownFile)
+	}
 }
 
 func TestJoinFlags(t *testing.T) {
@@ -142,6 +153,9 @@ func TestJoinFlags(t *testing.T) {
 		t.Fatal("Expected extra trusted certificates, got: nil RootCAs")
 	}
 	expectVerifyingTLSConfig(t, call.tlsConfig)
+	if call.knownFile != "" {
+		t.Fatalf("Expected no known servers file with --ca, got: %q", call.knownFile)
+	}
 }
 
 func TestJoinArgumentCount(t *testing.T) {

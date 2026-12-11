@@ -13,6 +13,7 @@ import (
 type connectCall struct {
 	serverURL string
 	tlsConfig *tls.Config
+	knownFile string
 	mode      string
 	selfID    string
 	hostID    string
@@ -31,8 +32,8 @@ func (f *fakeRuntime) runtime() Runtime {
 			f.listenCalls = append(f.listenCalls, cfg)
 			return f.listenErr
 		},
-		Connect: func(serverURL string, tlsConfig *tls.Config, mode, selfID, hostID string) error {
-			f.connectCalls = append(f.connectCalls, connectCall{serverURL, tlsConfig, mode, selfID, hostID})
+		Connect: func(serverURL string, tlsConfig *tls.Config, knownServersFile, mode, selfID, hostID string) error {
+			f.connectCalls = append(f.connectCalls, connectCall{serverURL, tlsConfig, knownServersFile, mode, selfID, hostID})
 			return f.connectErr
 		},
 	}

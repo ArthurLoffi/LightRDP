@@ -4,7 +4,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -16,8 +15,10 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
+
+	"LightRDP/internal/fingerprint"
+	"LightRDP/internal/privatefile"
 )
 
 const (
@@ -71,7 +72,7 @@ func LoadOrCreateCertificate(dir, host string, now time.Time) (AutoCertificate, 
 	if certExists || keyExists {
 		cert, reason := checkSavedPair(certPEM, keyPEM, certExists, keyExists, host, now)
 		if reason == "" {
-			result.Fingerprint = CertificateFingerprint(cert)
+			result.Fingerprint = fingerprint.Of(cert.Raw)
 			result.NotAfter = cert.NotAfter
 			return result, nil
 		}
@@ -87,19 +88,10 @@ func LoadOrCreateCertificate(dir, host string, now time.Time) (AutoCertificate, 
 	if err != nil {
 		return AutoCertificate{}, err
 	}
-	result.Fingerprint = CertificateFingerprint(cert)
+	result.Fingerprint = fingerprint.Of(cert.Raw)
 	result.NotAfter = cert.NotAfter
 	result.Created = true
 	return result, nil
-}
-
-func CertificateFingerprint(cert *x509.Certificate) string {
-	sum := sha256.Sum256(cert.Raw)
-	parts := make([]string, len(sum))
-	for i, b := range sum {
-		parts[i] = fmt.Sprintf("%02X", b)
-	}
-	return strings.Join(parts, ":")
 }
 
 func readOptionalFile(path string) ([]byte, bool, error) {
@@ -215,7 +207,7 @@ func createCertificatePair(certFile, keyFile, host string, now time.Time) (*x509
 }
 
 func writeKeyFile(path string, data []byte) error {
-	file, err := createKeyFile(path)
+	file, err := privatefile.Create(path)
 	if err != nil {
 		return &autoCertificateError{action: "write", file: path, err: err}
 	}

@@ -11,17 +11,19 @@ Download LightRDP for Windows or Linux from the [Releases page](https://github.c
 ```
 lightrdp server --bind <SERVER_IP> --auto-cert
 ```
-Copy `server.crt` to the other machines. `server.key` stays on the server. To use your own certificate from `openssl` instead, see [Security](docs/app/security/README.md).
+The server shows the certificate fingerprint (`sha256=...`). `server.key` stays on the server. To use your own certificate from `openssl` instead, see [Security](docs/app/security/README.md).
 
 2. On the host (the machine that will be accessed):
 ```
-lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp host --id HOST --server wss://<SERVER_IP>:8080/ws
 ```
+The first time, it saves the server certificate in `known_servers/servers` and shows its `SHA-256`. Check that it is the same as the server's `sha256=`. To trust a copied `server.crt` instead, add `--ca server.crt`.
 
 3. On the other machine:
 ```
-lightrdp join HOST --server wss://<SERVER_IP>:8080/ws --ca server.crt
+lightrdp join HOST --server wss://<SERVER_IP>:8080/ws
 ```
+Check the `SHA-256` it shows the first time, as on the host.
 
 4. Both machines show the same `Safety code: NNN NNN`. Compare it by phone or in person and answer `y` on both only if it matches. The chat then opens.
 

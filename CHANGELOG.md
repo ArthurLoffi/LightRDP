@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Add `--auto-cert` to `lightrdp server` to create a self-signed certificate (`server.crt`) and key (`server.key`) in the current folder, valid for 90 days, and serve `wss://` with them without `openssl`. Later starts reuse the same files, and the server shows the certificate path, its SHA-256 fingerprint and expiry date. A certificate that expired, no longer matches the address or is damaged is replaced by a new one, and the old files are kept as `.bak-<DATE>-<TIME>` backups.
 - Add `--cert-host` to `lightrdp server` to choose the address written in the `--auto-cert` certificate. It is required with `--auto-cert` when `--bind` is `0.0.0.0` or `::`.
+- Add trust on first use to `lightrdp host` and `lightrdp join`: without `--ca`, the first connection to a server with a self-signed certificate saves the certificate fingerprint in `known_servers/servers` (in the current folder) and shows it so it can be compared with the server log. Later connections continue only with the same certificate, and ask `Trust the new certificate? [y/N]` when it changed, or `Trust it anyway? [y/N]` when the saved certificate expired or does not match the address. Servers with a certificate from a public authority are recorded as `ca`, and a later untrusted certificate for them also asks (spec 0013).
+- Show the certificate path, SHA-256 fingerprint and expiry date when `lightrdp server` starts with `--cert` and `--key` (spec 0013).
+
+### Changed
+- **BREAKING:** Without `--ca`, `lightrdp host` and `lightrdp join` no longer fail with `x509: certificate signed by unknown authority` on a server with a self-signed certificate: they save and check the certificate as described above. Every `wss://` connection without `--ca`, also to servers with a certificate from a public authority, now uses `known_servers/servers` in the current folder and stops with a `known servers:` error if it cannot be read or written. Pass `--ca` to keep the previous behavior (spec 0013).
 
 ## [0.0.1] - 2026-11-29
 Git tag: `v0.0.1`.
