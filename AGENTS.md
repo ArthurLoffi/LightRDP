@@ -82,3 +82,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Never commit directly to the `master` branch.
 - When opening a new PR, use `.github/PULL_REQUEST_TEMPLATE.md`.
 - The branch name should not carry the spec number, only a description of what was done
+
+## Worktrees
+In every new implementation, create a new worktree for the task.
+The new worktree lives in .claude/worktrees/
