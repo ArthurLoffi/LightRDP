@@ -36,7 +36,7 @@ func newTestServer(t *testing.T) *testServer {
 		if err != nil {
 			return
 		}
-		defer conn.CloseNow()
+		defer func() { _ = conn.CloseNow() }()
 
 		ts.conns <- conn
 		for {
@@ -75,7 +75,7 @@ func dialTestServer(t *testing.T, url string) *Conn {
 	if err != nil {
 		t.Fatalf("Expected connection, got: %v", err)
 	}
-	t.Cleanup(func() { conn.Close() })
+	t.Cleanup(func() { _ = conn.Close() })
 
 	return conn
 }
@@ -107,7 +107,7 @@ func TestDialUnreachable(t *testing.T) {
 
 	conn, err := Dial(ctx, url, nil)
 	if err == nil {
-		conn.Close()
+		_ = conn.Close()
 		t.Fatal("Expected dial error, got: nil")
 	}
 	if !strings.HasPrefix(err.Error(), "transport: dial "+url) {
@@ -168,7 +168,7 @@ func TestServerCloseEndsMessages(t *testing.T) {
 	conn := dialTestServer(t, ts.url)
 	server := ts.serverConn(t)
 
-	server.Close(websocket.StatusGoingAway, "bye")
+	_ = server.Close(websocket.StatusGoingAway, "bye")
 
 	waitClosed(t, conn.Messages())
 	if conn.Err() == nil {

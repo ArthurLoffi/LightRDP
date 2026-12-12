@@ -36,7 +36,7 @@ func TestServeHTTPKeepsWorkingAfterFailedUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected HTTP response, got: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode < 400 {
 		t.Fatalf("Expected an HTTP error status, got: %d", resp.StatusCode)
 	}

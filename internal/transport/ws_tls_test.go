@@ -21,7 +21,7 @@ func newTLSTestServer(t *testing.T) *httptest.Server {
 		if err != nil {
 			return
 		}
-		defer conn.CloseNow()
+		defer func() { _ = conn.CloseNow() }()
 		_, _, _ = conn.Read(r.Context())
 	}))
 	t.Cleanup(srv.Close)
@@ -44,7 +44,7 @@ func TestDialRefusesInsecureURL(t *testing.T) {
 
 			conn, err := Dial(ctx, url, nil)
 			if err == nil {
-				conn.Close()
+				_ = conn.Close()
 				t.Fatal("Expected insecure URL error, got: nil")
 			}
 			want := "transport: insecure server URL " + url + ": use wss://"
@@ -63,7 +63,7 @@ func TestDialAcceptsLoopbackWebSocket(t *testing.T) {
 		t.Run(url, func(t *testing.T) {
 			conn := dialTestServer(t, url)
 			ts.serverConn(t)
-			conn.Close()
+			_ = conn.Close()
 		})
 	}
 }
@@ -101,7 +101,7 @@ func TestDialSecureWithTrustedCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected wss connection with trusted certificate, got: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 }
 
 func TestDialSecureWithUntrustedCertificate(t *testing.T) {
@@ -115,7 +115,7 @@ func TestDialSecureWithUntrustedCertificate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			conn, err := Dial(ctx, url, cfg)
 			if err == nil {
-				conn.Close()
+				_ = conn.Close()
 				t.Fatal("Expected TLS error, got: nil")
 			}
 			var unknownAuthority x509.UnknownAuthorityError

@@ -104,7 +104,7 @@ func startTrustTestServer(t *testing.T, certs ...testCertificate) *trustTestServ
 		if err != nil {
 			return
 		}
-		defer conn.CloseNow()
+		defer func() { _ = conn.CloseNow() }()
 		_, _, _ = conn.Read(r.Context())
 	}))
 	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
@@ -149,15 +149,6 @@ func (o *promptOutput) String() string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.buf.String()
-}
-
-func (o *promptOutput) waitPrompt(t *testing.T) {
-	t.Helper()
-	select {
-	case <-o.prompted:
-	case <-time.After(5 * time.Second):
-		t.Fatalf("Expected a question, got output: %q", o.String())
-	}
 }
 
 type trustTest struct {
@@ -205,7 +196,7 @@ func (tt *trustTest) connect(t *testing.T, ctx context.Context, serverURL string
 	defer cancel()
 	conn, err := tt.trust.connect(dialCtx, serverURL, cfg)
 	if err == nil {
-		conn.Close()
+		_ = conn.Close()
 	}
 	return err
 }
@@ -523,7 +514,7 @@ func TestTrustedCertificateForAnotherNameIsCheckedAgainstThePin(t *testing.T) {
 	defer cancel()
 	conn, err := tt.trust.connect(ctx, server.url, cfg)
 	if err == nil {
-		conn.Close()
+		_ = conn.Close()
 		t.Fatal("Expected the certificate for another name to be refused")
 	}
 	var changed *CertificateChangedError
@@ -559,7 +550,7 @@ func TestOtherVerificationErrorsFailAsToday(t *testing.T) {
 	defer cancel()
 	conn, err := tt.trust.connect(ctx, server.url, cfg)
 	if err == nil {
-		conn.Close()
+		_ = conn.Close()
 		t.Fatal("Expected the certificate to be refused")
 	}
 	var invalid x509.CertificateInvalidError
@@ -632,7 +623,7 @@ func TestSaveFailureStopsBeforeSecondDial(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o500); err != nil {
 		t.Fatalf("Expected read-only folder, got: %v", err)
 	}
-	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 
 	err := tt.connect(t, context.Background(), server.url)
 	if err == nil || !strings.HasPrefix(err.Error(), "known servers: write "+tt.trust.knownServersFile+": ") {
@@ -669,7 +660,7 @@ func (tt *trustTest) connectWithRoots(t *testing.T, serverURL string, roots *x50
 	defer cancel()
 	conn, err := tt.trust.connect(ctx, serverURL, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots})
 	if err == nil {
-		conn.Close()
+		_ = conn.Close()
 	}
 	return err
 }
@@ -775,7 +766,7 @@ func TestLoopbackWebSocketDoesNotUseKnownServers(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.CloseNow()
+		defer func() { _ = conn.CloseNow() }()
 		_, _, _ = conn.Read(r.Context())
 	}))
 	t.Cleanup(srv.Close)
@@ -869,7 +860,7 @@ func TestRecordFailureAfterTrustedDialStopsTheClient(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o500); err != nil {
 		t.Fatalf("Expected read-only folder, got: %v", err)
 	}
-	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 
 	err := tt.connectWithRoots(t, server.url, roots)
 	if err == nil || !strings.HasPrefix(err.Error(), "known servers: write "+tt.trust.knownServersFile+": ") {

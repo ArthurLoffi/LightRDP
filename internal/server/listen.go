@@ -166,7 +166,7 @@ func ValidateListenConfig(cfg ListenConfig) error {
 			return errors.New("--auto-cert cannot be used with --cert or --key")
 		}
 		if !certHostGiven && isUnspecifiedHost(cfg.Bind) {
-			return errors.New("--auto-cert requires --cert-host when --bind is 0.0.0.0 or ::")
+			return errors.New("--auto-cert requires --cert-host when --bind is :: or 0.0.0.0")
 		}
 		host := cfg.Bind
 		if certHostGiven {
@@ -220,7 +220,7 @@ func isHostLabel(label string) bool {
 		return false
 	}
 	for _, r := range label {
-		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-') {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' {
 			return false
 		}
 	}

@@ -258,7 +258,7 @@ Press `Ctrl+C` in the server terminal to stop the server.
 | Server: `--cert and --key are required when --bind is not a loopback address` | [Encryption required on the network](../errors/tls_required.md) |
 | Server: `server stopped err=... tls: ...` | [Server cannot load the certificate](../errors/server_tls_files.md) |
 | Server: `--auto-cert cannot be used with --cert or --key` | [Automatic certificate used with --cert or --key](../errors/auto_cert_with_cert_flags.md) |
-| Server: `--auto-cert requires --cert-host when --bind is 0.0.0.0 or ::` | [Address for the automatic certificate missing](../errors/cert_host_required.md) |
+| Server: `--auto-cert requires --cert-host when --bind is :: or 0.0.0.0` | [Address for the automatic certificate missing](../errors/cert_host_required.md) |
 | Server: `--cert-host must be an IP address or a host name` | [Invalid certificate address](../errors/invalid_cert_host.md) |
 | Server: `--cert-host requires --auto-cert` | [Certificate address without automatic certificate](../errors/cert_host_without_auto_cert.md) |
 | Server: `error: auto certificate: ...` | [Automatic certificate files cannot be used](../errors/auto_certificate_files.md) |

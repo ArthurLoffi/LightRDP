@@ -130,11 +130,11 @@ func (k *KnownServers) Save(address, pin string) error {
 	syncErr := file.Sync()
 	closeErr := file.Close()
 	if err := errors.Join(writeErr, syncErr, closeErr); err != nil {
-		os.Remove(temporary)
+		_ = os.Remove(temporary)
 		return &knownServersError{action: "write", file: k.path, err: err}
 	}
 	if err := os.Rename(temporary, k.path); err != nil {
-		os.Remove(temporary)
+		_ = os.Remove(temporary)
 		return &knownServersError{action: "write", file: k.path, err: err}
 	}
 	return nil

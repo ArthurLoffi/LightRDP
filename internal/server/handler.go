@@ -13,7 +13,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.log.Warn("upgrade failed", "remote", r.RemoteAddr, "err", err)
 		return
 	}
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }()
 
 	h.log.Debug("new connection", "remote", r.RemoteAddr)
 	newClient(h, conn).run(r.Context())

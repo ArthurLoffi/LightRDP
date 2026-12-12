@@ -78,7 +78,7 @@ func (t serverTrust) connect(ctx context.Context, serverURL string, tlsConfig *t
 	}
 	if err == nil {
 		if recordErr := t.recordTrustedAuthority(serverURL); recordErr != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, recordErr
 		}
 		return conn, nil
@@ -211,37 +211,37 @@ func problemDescription(problem certificateProblem) string {
 }
 
 func (t serverTrust) printNewServer(address, received string, problem certificateProblem) {
-	fmt.Fprintf(t.out, "New server %s: saved its certificate in %s\n", address, t.knownServersFile)
+	_, _ = fmt.Fprintf(t.out, "New server %s: saved its certificate in %s\n", address, t.knownServersFile)
 	if problem != unknownAuthority {
-		fmt.Fprintf(t.out, "The certificate %s.\n", problemDescription(problem))
+		_, _ = fmt.Fprintf(t.out, "The certificate %s.\n", problemDescription(problem))
 	}
-	fmt.Fprintf(t.out, "SHA-256: %s\n", received)
-	fmt.Fprintf(t.out, "Check that the server shows the same sha256. If it does not, delete that line from %s and do not use this network.\n", t.knownServersFile)
+	_, _ = fmt.Fprintf(t.out, "SHA-256: %s\n", received)
+	_, _ = fmt.Fprintf(t.out, "Check that the server shows the same sha256. If it does not, delete that line from %s and do not use this network.\n", t.knownServersFile)
 }
 
 func (t serverTrust) ask(ctx context.Context, warning, question string, cause error) error {
 	if !t.isTerminal() {
 		return cause
 	}
-	fmt.Fprint(t.out, warning)
-	fmt.Fprint(t.out, question)
+	_, _ = fmt.Fprint(t.out, warning)
+	_, _ = fmt.Fprint(t.out, question)
 	promptedAt := time.Now()
 
 	for {
 		select {
 		case <-ctx.Done():
-			fmt.Fprintln(t.out)
+			_, _ = fmt.Fprintln(t.out)
 			return errNotTrustedByUser
 		case line, ok := <-t.lines:
 			if !ok {
-				fmt.Fprintln(t.out)
+				_, _ = fmt.Fprintln(t.out)
 				return errNotTrustedByUser
 			}
 			if line.readAt.Before(promptedAt) {
 				continue
 			}
 			if line.readAt.Before(promptedAt.Add(t.answerGrace)) {
-				fmt.Fprint(t.out, "Answer ignored: too fast. "+question)
+				_, _ = fmt.Fprint(t.out, "Answer ignored: too fast. "+question)
 				continue
 			}
 			if !isAcceptAnswer(line.text) {

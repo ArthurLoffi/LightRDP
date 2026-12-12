@@ -78,7 +78,7 @@ func captureStdout(t *testing.T) *os.File {
 	os.Stdout = file
 	t.Cleanup(func() {
 		os.Stdout = original
-		file.Close()
+		_ = file.Close()
 	})
 
 	return file
@@ -127,7 +127,7 @@ func TestConnectPrintsSanitizedRequestOnly(t *testing.T) {
 	url := newTestHub(t)
 	host := newTestSession(t, url, "host")
 
-	if err := host.handle(connectMessage("eve\x1b[31m‮")); err != nil {
+	if err := host.handle(connectMessage("eve\x1b[31m\u202e")); err != nil {
 		t.Fatalf("Expected negotiation started, got: %v", err)
 	}
 	host.dropAttempt()
@@ -499,7 +499,7 @@ func TestLoopRefusesOnConfirmTimeout(t *testing.T) {
 	host.lines = make(chan stdinLine)
 	requester := registerProbe(t, url, "requester")
 
-	go host.loop()
+	go func() { _ = host.loop() }()
 
 	sendFrom(t, requester, connectMessage("requester"))
 	expectReject(t, requester, "host", "timed out waiting for host")
@@ -513,7 +513,7 @@ func TestLoopDiscardsAnswerWithoutPendingRequest(t *testing.T) {
 	host.lines = lines
 	requester := registerProbe(t, url, "requester")
 
-	go host.loop()
+	go func() { _ = host.loop() }()
 
 	select {
 	case lines <- stdinLine{text: "y\n", readAt: time.Now()}:

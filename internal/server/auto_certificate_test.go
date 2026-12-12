@@ -239,7 +239,9 @@ func TestLoadOrCreateCertificateReplacesUnusablePair(t *testing.T) {
 		"key missing": {
 			prepare: func(t *testing.T, dir string) {
 				createAutoCertificate(t, dir, "192.168.0.10", fixedNow)
-				os.Remove(filepath.Join(dir, "server.key"))
+				if err := os.Remove(filepath.Join(dir, "server.key")); err != nil {
+					t.Fatalf("Expected key removed, got: %v", err)
+				}
 			},
 			host:       "192.168.0.10",
 			now:        later,
@@ -249,7 +251,9 @@ func TestLoadOrCreateCertificateReplacesUnusablePair(t *testing.T) {
 		"certificate missing": {
 			prepare: func(t *testing.T, dir string) {
 				createAutoCertificate(t, dir, "192.168.0.10", fixedNow)
-				os.Remove(filepath.Join(dir, "server.crt"))
+				if err := os.Remove(filepath.Join(dir, "server.crt")); err != nil {
+					t.Fatalf("Expected certificate removed, got: %v", err)
+				}
 			},
 			host:       "192.168.0.10",
 			now:        later,
@@ -260,7 +264,9 @@ func TestLoadOrCreateCertificateReplacesUnusablePair(t *testing.T) {
 			prepare: func(t *testing.T, dir string) {
 				createAutoCertificate(t, dir, "192.168.0.10", fixedNow)
 				other := createAutoCertificate(t, t.TempDir(), "192.168.0.10", fixedNow)
-				os.Remove(filepath.Join(dir, "server.key"))
+				if err := os.Remove(filepath.Join(dir, "server.key")); err != nil {
+					t.Fatalf("Expected key removed, got: %v", err)
+				}
 				if err := os.WriteFile(filepath.Join(dir, "server.key"), readFile(t, other.KeyFile), 0o600); err != nil {
 					t.Fatalf("Expected key written, got: %v", err)
 				}
@@ -390,7 +396,7 @@ func TestLoadOrCreateCertificateReadOnlyFolder(t *testing.T) {
 	if err := os.Chmod(dir, 0o500); err != nil {
 		t.Fatalf("Expected folder made read-only, got: %v", err)
 	}
-	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 
 	_, err := LoadOrCreateCertificate(dir, "192.168.0.10", fixedNow)
 	if err == nil || !strings.HasPrefix(err.Error(), "auto certificate: write "+filepath.Join(dir, "server.key")+": ") {
@@ -421,7 +427,7 @@ func TestAutoCertificateServesTLS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected wss handshake with the created certificate as CA, got: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 
 	_, err = transport.Dial(ctx, "wss://"+addr+"/ws", &tls.Config{})
 	if err == nil || !strings.Contains(err.Error(), "certificate signed by unknown authority") {

@@ -21,7 +21,7 @@ func TestNew(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected new peer connection, got: %v", err)
 	}
-	defer peer.Close()
+	defer func() { _ = peer.Close() }()
 
 	if peer.pc == nil {
 		t.Fatal("Expected a peer connection, got: nil")
@@ -71,13 +71,13 @@ func TestOnConnectionStateChangeOnRemoteFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected new peer connection, got: %v", err)
 	}
-	defer peer.Close()
+	defer func() { _ = peer.Close() }()
 
 	remote, err := New(config)
 	if err != nil {
 		t.Fatalf("Expected new remote peer connection, got: %v", err)
 	}
-	defer remote.Close()
+	defer func() { _ = remote.Close() }()
 
 	finished := watchFinish(peer)
 
@@ -91,7 +91,7 @@ func TestOnConnectionStateChangeOnRemoteFailure(t *testing.T) {
 	}
 
 	// The other side goes away: disconnected -> failed (~30s, default ICE timeout).
-	remote.Close()
+	_ = remote.Close()
 
 	select {
 	case state := <-finished:
@@ -108,13 +108,13 @@ func TestOnConnectionStateChangeWithNilHandler(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected new peer connection, got: %v", err)
 	}
-	defer peer.Close()
+	defer func() { _ = peer.Close() }()
 
 	remote, err := New(config)
 	if err != nil {
 		t.Fatalf("Expected new remote peer connection, got: %v", err)
 	}
-	defer remote.Close()
+	defer func() { _ = remote.Close() }()
 
 	peer.OnConnectionStateChange(nil)
 
@@ -132,7 +132,7 @@ func TestOnConnectionStateChangeOnLocalClose(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected new remote peer connection, got: %v", err)
 	}
-	defer remote.Close()
+	defer func() { _ = remote.Close() }()
 
 	finished := watchFinish(peer)
 
@@ -140,7 +140,7 @@ func TestOnConnectionStateChangeOnLocalClose(t *testing.T) {
 	waitForState(t, peer, webrtc.PeerConnectionStateConnected)
 
 	// Pion does not fire OnConnectionStateChange when the peer itself calls Close().
-	peer.Close()
+	_ = peer.Close()
 
 	select {
 	case state := <-finished:
@@ -154,7 +154,7 @@ func TestAddICECandidateBeforeRemoteDescription(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected new peer connection, got: %v", err)
 	}
-	defer peer.Close()
+	defer func() { _ = peer.Close() }()
 
 	candidate := webrtc.ICECandidateInit{Candidate: "candidate:1 1 udp 2130706431 192.168.0.10 50000 typ host"}
 	if err := peer.AddICECandidate(candidate); err != nil {
@@ -334,7 +334,7 @@ func newTestPeer(t *testing.T) *Peer {
 	if err != nil {
 		t.Fatalf("Expected new peer connection, got: %v", err)
 	}
-	t.Cleanup(func() { peer.Close() })
+	t.Cleanup(func() { _ = peer.Close() })
 
 	return peer
 }

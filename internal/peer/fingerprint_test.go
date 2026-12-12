@@ -68,7 +68,7 @@ func TestDTLSFingerprintsUseHandshakeCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected offerer, got: %v", err)
 	}
-	t.Cleanup(func() { offerer.Close() })
+	t.Cleanup(func() { _ = offerer.Close() })
 	answerer := newTestPeer(t)
 
 	connectPeers(t, offerer, answerer)

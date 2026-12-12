@@ -41,6 +41,6 @@ func newServerCommand(listen ListenFunc) *cobra.Command {
 	flags.StringVar(&cfg.CertFile, "cert", "", "TLS certificate file (PEM); serves wss:// together with --key")
 	flags.StringVar(&cfg.KeyFile, "key", "", "TLS private key file (PEM); serves wss:// together with --cert")
 	flags.BoolVar(&cfg.AutoCert, "auto-cert", false, "create server.crt and server.key in the current folder if needed and serve wss:// with them")
-	flags.StringVar(&cfg.CertHost, "cert-host", "", "IP address or name the clients use, written in the --auto-cert certificate (default: --bind; required when --bind is 0.0.0.0 or ::)")
+	flags.StringVar(&cfg.CertHost, "cert-host", "", "IP address or name the clients use, written in the --auto-cert certificate (default: --bind; required when --bind is :: or 0.0.0.0)")
 	return cmd
 }
