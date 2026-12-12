@@ -30,7 +30,7 @@ func captureStderr(t *testing.T) *os.File {
 	os.Stderr = file
 	t.Cleanup(func() {
 		os.Stderr = original
-		file.Close()
+		_ = file.Close()
 	})
 
 	return file
@@ -144,7 +144,7 @@ func TestNewServerUnknownPath(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Expected HTTP response for %s, got: %v", path, err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		if resp.StatusCode != http.StatusNotFound {
 			t.Fatalf("Expected 404 for %s, got: %d", path, resp.StatusCode)
@@ -162,7 +162,7 @@ func dialServer(t *testing.T, url string) *websocket.Conn {
 	if err != nil {
 		t.Fatalf("Expected WebSocket connection, got: %v", err)
 	}
-	t.Cleanup(func() { conn.CloseNow() })
+	t.Cleanup(func() { _ = conn.CloseNow() })
 
 	return conn
 }

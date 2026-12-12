@@ -200,7 +200,7 @@ func createCertificatePair(certFile, keyFile, host string, now time.Time) (*x509
 		return nil, err
 	}
 	if err := writeNewFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER}), 0o644); err != nil {
-		os.Remove(keyFile)
+		_ = os.Remove(keyFile)
 		return nil, err
 	}
 	return cert, nil
@@ -226,7 +226,7 @@ func finishNewFile(file *os.File, path string, data []byte) error {
 	_, writeErr := file.Write(data)
 	closeErr := file.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {
-		os.Remove(path)
+		_ = os.Remove(path)
 		return &autoCertificateError{action: "write", file: path, err: err}
 	}
 	return nil

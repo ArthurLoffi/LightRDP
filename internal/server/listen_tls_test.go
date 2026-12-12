@@ -116,7 +116,7 @@ func startTestServer(t *testing.T, certFile, keyFile string) (string, <-chan err
 
 	result := make(chan error, 1)
 	go func() { result <- Serve(srv, ln, certFile, keyFile) }()
-	t.Cleanup(func() { srv.Close() })
+	t.Cleanup(func() { _ = srv.Close() })
 
 	return ln.Addr().String(), result
 }
@@ -135,7 +135,7 @@ func TestServeTLS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected wss handshake, got: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 
 	if _, err := transport.Dial(ctx, "ws://"+addr+"/ws", nil); err == nil {
 		t.Fatal("Expected plain WebSocket refused by TLS server, got: nil")
@@ -152,7 +152,7 @@ func TestServeWithoutTLS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected ws connection on loopback, got: %v", err)
 	}
-	conn.Close()
+	_ = conn.Close()
 }
 
 func TestServeTLSWithBadFiles(t *testing.T) {

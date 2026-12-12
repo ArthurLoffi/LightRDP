@@ -38,7 +38,7 @@ func dialClient(t *testing.T, url string) *websocket.Conn {
 	if err != nil {
 		t.Fatalf("Expected WebSocket connection, got: %v", err)
 	}
-	t.Cleanup(func() { conn.CloseNow() })
+	t.Cleanup(func() { _ = conn.CloseNow() })
 
 	return conn
 }
@@ -254,7 +254,7 @@ func TestDisconnectRemovesID(t *testing.T) {
 	hub, url := newTestHub(t)
 	alice := registerClient(t, hub, url, "alice")
 
-	alice.Close(websocket.StatusNormalClosure, "")
+	_ = alice.Close(websocket.StatusNormalClosure, "")
 	waitRegistered(t, hub, "alice", false)
 
 	again := registerClient(t, hub, url, "alice")

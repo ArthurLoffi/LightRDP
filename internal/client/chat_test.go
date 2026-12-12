@@ -21,7 +21,7 @@ const (
 	helperServerEnv = "LIGHTRDP_TEST_SERVER"
 	helperIDEnv     = "LIGHTRDP_TEST_ID"
 	helperTimeout   = 30 * time.Second
-	chatReply       = "hi\x1b[31m‮!\r"
+	chatReply       = "hi\x1b[31m\u202e!\r"
 )
 
 func TestSanitize(t *testing.T) {
@@ -35,9 +35,9 @@ func TestSanitize(t *testing.T) {
 		{"ansi escape", "\x1b[31mred\x1b[0m", "[31mred[0m"},
 		{"null and bell", "a\x00b\x07c", "abc"},
 		{"delete and c1 control", "a\x7fb\u0085c", "abc"},
-		{"bidi embedding and override", "a‪b‫c‬d‭e‮f", "abcdef"},
-		{"bidi isolates", "a⁦b⁧c⁨d⁩e", "abcde"},
-		{"next to bidi range", "  ⁥⁪", "  ⁥⁪"},
+		{"bidi embedding and override", "a\u202ab\u202bc\u202cd\u202de\u202ef", "abcdef"},
+		{"bidi isolates", "a\u2066b\u2067c\u2068d\u2069e", "abcde"},
+		{"next to bidi range", "\u2029\u202f\u2065\u206a", "\u2029\u202f\u2065\u206a"},
 		{"empty", "", ""},
 	}
 
@@ -77,7 +77,7 @@ func TestChatOpensOnlyAfterBothConfirmations(t *testing.T) {
 		}
 	}
 
-	stdinWriter.Close()
+	_ = stdinWriter.Close()
 	stopHelper(cmd)
 
 	out := stderr.String()
@@ -139,13 +139,13 @@ func runChatHelper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected local peer, got: %v", err)
 	}
-	defer local.Close()
+	defer func() { _ = local.Close() }()
 
 	remote, err := peer.New(webrtc.Configuration{})
 	if err != nil {
 		t.Fatalf("Expected remote peer, got: %v", err)
 	}
-	defer remote.Close()
+	defer func() { _ = remote.Close() }()
 
 	remoteHandshake := &safetyHandshake{joining: true}
 	remote.OnDataChannel(func(dc *webrtc.DataChannel) {

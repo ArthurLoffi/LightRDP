@@ -10,7 +10,7 @@ import (
 
 func TestValidateListenConfigAutoCertificate(t *testing.T) {
 	const combined = "--auto-cert cannot be used with --cert or --key"
-	const needsHost = "--auto-cert requires --cert-host when --bind is 0.0.0.0 or ::"
+	const needsHost = "--auto-cert requires --cert-host when --bind is :: or 0.0.0.0"
 	const badHost = "--cert-host must be an IP address or a host name"
 	const needsAuto = "--cert-host requires --auto-cert"
 
@@ -72,7 +72,7 @@ func listenUntilPortError(t *testing.T, cfg ListenConfig) (string, error) {
 	if err != nil {
 		t.Fatalf("Expected listener, got: %v", err)
 	}
-	t.Cleanup(func() { busy.Close() })
+	t.Cleanup(func() { _ = busy.Close() })
 	cfg.Port = busy.Addr().(*net.TCPAddr).Port
 
 	stderr := captureStderr(t)

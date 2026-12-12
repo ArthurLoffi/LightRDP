@@ -1,5 +1,5 @@
 # Address for the automatic certificate missing
-**Message:** `--auto-cert requires --cert-host when --bind is 0.0.0.0 or ::`
+**Message:** `--auto-cert requires --cert-host when --bind is :: or 0.0.0.0`
 
 ## Description
 The server did not start because it does not know which address to write in the certificate.

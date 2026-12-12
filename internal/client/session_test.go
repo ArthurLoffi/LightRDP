@@ -45,7 +45,7 @@ func dialHub(t *testing.T, url string) *transport.Conn {
 	if err != nil {
 		t.Fatalf("Expected connection to hub, got: %v", err)
 	}
-	t.Cleanup(func() { conn.Close() })
+	t.Cleanup(func() { _ = conn.Close() })
 
 	return conn
 }
@@ -321,7 +321,7 @@ func TestLoopReturnsWhenServerDisconnects(t *testing.T) {
 		if err != nil {
 			return
 		}
-		conn.Close(websocket.StatusGoingAway, "")
+		_ = conn.Close(websocket.StatusGoingAway, "")
 	}))
 	t.Cleanup(srv.Close)
 
@@ -512,7 +512,7 @@ func runSessionHelper(t *testing.T, selfID, hostID string) {
 	if err != nil {
 		t.Fatalf("Expected connection to hub, got: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	s := newSession(ctx, conn, webrtc.Configuration{}, selfID)
 	defer s.close()

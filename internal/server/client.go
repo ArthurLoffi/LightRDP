@@ -83,7 +83,7 @@ func (c *Client) writePump(ctx context.Context) {
 			err := wsjson.Write(wctx, c.conn, msg)
 			cancel()
 			if err != nil {
-				c.conn.CloseNow()
+				_ = c.conn.CloseNow()
 				return
 			}
 
@@ -93,7 +93,7 @@ func (c *Client) writePump(ctx context.Context) {
 			err := c.conn.Ping(pctx)
 			cancel()
 			if err != nil {
-				c.conn.CloseNow()
+				_ = c.conn.CloseNow()
 				return
 			}
 		}

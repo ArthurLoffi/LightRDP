@@ -47,7 +47,7 @@ func Run(serverURL string, tlsConfig *tls.Config, knownServersFile, mode, selfID
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	cfg := config.NewPeerConfig(config.PeerConfig{
 		ICEServers: []webrtc.ICEServer{
