@@ -346,7 +346,9 @@ func TestScreenSharingStopsWhenSessionCloses(t *testing.T) {
 	waitOutput(t, p.stdout, "Screen sharing stopped.")
 
 	p.cancelJoin()
-	waitLoop(t, p.joinDone)
+	if err := waitLoop(t, p.joinDone); err != nil {
+		t.Fatalf("Error in func waitLoop: got: %v", err)
+	}
 	p.joiner.close()
 	if !p.joinScreen.currentViewer().closed.Load() {
 		t.Fatal("Expected viewer closed when the joiner session ends")
