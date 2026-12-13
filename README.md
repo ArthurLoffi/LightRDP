@@ -2,7 +2,7 @@
   <img src="docs/assets/readme_card.png" alt="LightRDP: lightweight remote help desk" width="100%">
 </p>
 
-> Current state: two machines can connect peer-to-peer (WebRTC) through a signaling server and exchange text messages. Remote desktop is not implemented yet.
+> Current state: two machines can connect peer-to-peer (WebRTC) through a signaling server, exchange text messages, and on Linux the client sees the host's screen live. Remote control (mouse and keyboard) is not implemented yet.
 
 ## Quick start
 Download LightRDP for Windows or Linux from the [Releases page](https://github.com/ArthurLoffi/LightRDP/releases) on each machine and check it against `checksums.txt`. See [Install](docs/app/getting_started.md#install). On Linux run it as `./lightrdp`, on Windows as `.\lightrdp.exe`.
@@ -25,9 +25,9 @@ lightrdp join HOST --server wss://<SERVER_IP>:8080/ws
 ```
 Check the `SHA-256` it shows the first time, as on the host.
 
-4. Both machines show the same `Safety code: NNN NNN`. Compare it by phone or in person and answer `y` on both only if it matches. The chat then opens.
+4. Both machines show the same `Safety code: NNN NNN`. Compare it by phone or in person and answer `y` on both only if it matches. The chat then opens, and on Linux the host picks a screen to share and the client opens a window with it. See [Screen sharing](docs/app/screen/README.md) for the libraries it needs (OpenH264, PipeWire and the screen capture portal).
 
-Every command has `--help`. To run from source instead, install Go 1.26.9 or newer and replace `lightrdp` with `go run ./cmd/lightrdp`. For all options, the network setup and what each prompt means, see [Getting Started](docs/app/getting_started.md).
+Every command has `--help`. To run from source instead, install Go 1.26.9 or newer, a C compiler and the development files of OpenH264, PipeWire, Wayland, X11, EGL and Vulkan (Arch Linux: `sudo pacman -S gcc pkgconf openh264 pipewire wayland libxkbcommon libxkbcommon-x11 libx11 libxcursor libxfixes mesa vulkan-headers`; Debian, Ubuntu: `sudo apt install gcc pkg-config libopenh264-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcursor-dev libxfixes-dev libegl1-mesa-dev libvulkan-dev`), and replace `lightrdp` with `go run ./cmd/lightrdp`. For all options, the network setup and what each prompt means, see [Getting Started](docs/app/getting_started.md).
 
 ## How it works
 The signaling server (`lightrdp server`) registers clients by ID and relays the WebRTC negotiation over `wss://`; it never sees the peer-to-peer traffic. The host and the client then connect directly and chat over a DataChannel. The safety code comes from the DTLS certificates of that direct connection and from a random value chosen by each side, exchanged with a commit and reveal step before the code is shown. A swapped connection shows different codes on the two machines, and an attacker cannot search for certificates that make them match. See [Security](docs/app/security/README.md).

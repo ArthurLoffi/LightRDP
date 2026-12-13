@@ -167,8 +167,8 @@ func TestHostAcceptAnswers(t *testing.T) {
 			if err := host.onAnswer(answerAfterGrace(host, answer)); err != nil {
 				t.Fatalf("Expected accept, got: %v", err)
 			}
-			if !host.confirmed || host.question != "" || host.confirmExpired != nil {
-				t.Fatalf("Expected confirmed without prompt or timeout, got: confirmed %v, question %q", host.confirmed, host.question)
+			if !host.confirmed || host.question != "" || host.confirmExpired == nil {
+				t.Fatalf("Expected confirmed without prompt, deadline kept until the chat opens, got: confirmed %v, question %q, deadline %v", host.confirmed, host.question, host.confirmExpired != nil)
 			}
 			if host.peer == nil || host.chatOpen() {
 				t.Fatalf("Expected peer kept and chat waiting for the other side, got: peer %v, chat open %v", host.peer, host.chatOpen())
@@ -308,12 +308,32 @@ func TestConfirmTimeoutRefuses(t *testing.T) {
 	}
 }
 
-func TestConfirmTimeoutAfterHostConfirmedIgnored(t *testing.T) {
+func TestConfirmTimeoutAfterHostConfirmedRefusesBeforeChatOpen(t *testing.T) {
+	host, requester := newHostWithRequest(t)
+	host.prompt(hostQuestion)
+	if err := host.onAnswer(answerAfterGrace(host, "y\n")); err != nil {
+		t.Fatalf("Expected accept, got: %v", err)
+	}
+	if host.confirmExpired == nil {
+		t.Fatal("Expected the deadline to keep running after the host's answer")
+	}
+
+	if err := host.onConfirmTimeout(); err != nil {
+		t.Fatalf("Expected timeout refuse without error, got: %v", err)
+	}
+	expectReject(t, requester, "host", "timed out waiting for host")
+	if host.peer != nil || host.confirmed {
+		t.Fatalf("Expected attempt dropped, got: peer %v, confirmed %v", host.peer, host.confirmed)
+	}
+}
+
+func TestConfirmTimeoutAfterChatOpenIgnored(t *testing.T) {
 	host, _ := newHostWithRequest(t)
 	host.prompt(hostQuestion)
 	if err := host.onAnswer(answerAfterGrace(host, "y\n")); err != nil {
 		t.Fatalf("Expected accept, got: %v", err)
 	}
+	host.chat.open = true
 
 	if err := host.onConfirmTimeout(); err != nil {
 		t.Fatalf("Expected stale timeout ignored, got: %v", err)
@@ -718,5 +738,52 @@ func TestSafetyHandshakeStopsJoinerTimeout(t *testing.T) {
 	}
 	if joiner.handshakeExpired != nil {
 		t.Fatal("Expected handshake timeout stopped, got: running")
+	}
+}
+
+func TestConfirmTimeoutBlocksLateOpenOfDroppedChat(t *testing.T) {
+	host, requester := newHostWithRequest(t)
+	host.prompt(hostQuestion)
+	if err := host.onAnswer(answerAfterGrace(host, "y\n")); err != nil {
+		t.Fatalf("Expected accept, got: %v", err)
+	}
+	old := host.chat
+	old.mu.Lock()
+	old.handshake.done = true
+	old.channelOpen = true
+	old.mu.Unlock()
+
+	if err := host.onConfirmTimeout(); err != nil {
+		t.Fatalf("Expected timeout refuse, got: %v", err)
+	}
+	expectReject(t, requester, "host", "timed out waiting for host")
+
+	if old.receiveText(confirmationMessage()) {
+		t.Fatal("Expected the dropped chat not to open")
+	}
+	if old.isOpen() {
+		t.Fatal("Expected the dropped chat to stay closed")
+	}
+}
+
+func TestConfirmTimeoutKeepsChatThatOpenedFirst(t *testing.T) {
+	host, _ := newHostWithRequest(t)
+	host.prompt(hostQuestion)
+	if err := host.onAnswer(answerAfterGrace(host, "y\n")); err != nil {
+		t.Fatalf("Expected accept, got: %v", err)
+	}
+	host.chat.mu.Lock()
+	host.chat.handshake.done = true
+	host.chat.channelOpen = true
+	host.chat.mu.Unlock()
+	if !host.chat.receiveText(confirmationMessage()) {
+		t.Fatal("Expected the chat to open")
+	}
+
+	if err := host.onConfirmTimeout(); err != nil {
+		t.Fatalf("Expected stale timeout ignored, got: %v", err)
+	}
+	if host.peer == nil {
+		t.Fatal("Expected the open session kept")
 	}
 }

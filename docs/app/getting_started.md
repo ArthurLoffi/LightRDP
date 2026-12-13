@@ -9,10 +9,11 @@ A session needs three parts:
 ## What you can do today
 - Connect two computers on the same network.
 - Send text messages between them. See [Chat](chat/README.md).
+- See the host's screen on the client (Linux). See [Screen sharing](screen/README.md).
 
 ### Not available yet
-- Seeing and controlling the other computer's screen.
-- Sharing resources as the host.
+- Controlling the other computer's mouse and keyboard.
+- Sharing other resources as the host.
 - Protecting the host with an access password. For now, the host confirms each connection by hand.
 - Sharing copied text between the computers.
 - Session history.
@@ -31,6 +32,8 @@ Download the files for your system from the [Releases page](https://github.com/A
 | Linux (64-bit), any distribution | `lightrdp_<VERSION>_linux_amd64.tar.gz` |
 | Debian, Ubuntu | `lightrdp_<VERSION>_linux_amd64.deb` |
 | Fedora, RHEL, openSUSE | `lightrdp_<VERSION>_linux_amd64.rpm` |
+
+On Linux, LightRDP needs the OpenH264 and PipeWire libraries for screen sharing. The `.deb` and `.rpm` packages install them; with the `.tar.gz`, install them as shown in [Screen sharing](screen/README.md#requirements).
 
 ### Check the download
 In the folder with the downloaded files, check that they were not damaged:
@@ -164,8 +167,9 @@ Safety code: 482 913
 The code is different on every connection. Both computers must run the same LightRDP version (`lightrdp version`): older versions cannot connect to newer ones.
 The host is asked:
 ```
-Accept "<YOUR_ID>" with this code? [y/N]
+Accept "<YOUR_ID>" and share your screen with this code? [y/N]
 ```
+On Windows, where screen sharing is not available, the host is asked `Accept "<YOUR_ID>" with this code? [y/N]`.
 The client is asked:
 ```
 Same code on the host? [y/N]
@@ -174,20 +178,20 @@ Compare the code by phone, in person, or another way that does not go through Li
 
 Anything typed before the question appears, or in the first second after it, is ignored, and the question is shown again after `Answer ignored: too fast.`. Just answer again. This keeps a late answer meant for an earlier request from accepting someone else.
 
-The host must answer within 60 seconds of the request. After a refusal, the host keeps waiting for new requests.
+Both people must answer `y` within 60 seconds of the request. If the host answered `y` but the client has not confirmed in time, the host refuses the request: nothing is shared after a late confirmation. After a refusal, the host keeps waiting for new requests.
 
 | What happens | Host shows | Client shows |
 |---|---|---|
-| Both answer `y` | The chat opens | The chat opens |
+| Both answer `y` | The chat opens and the screen is shared | The chat opens and the host's screen is shown |
 | Host answers anything else | `Request from "<YOUR_ID>" refused.` | `error: connection refused: refused by host` |
 | Client answers anything else | `error: connection refused: safety code not confirmed` | `error: safety code not confirmed` |
-| Host does not answer in 60 seconds | `Request from "<YOUR_ID>" refused: timed out.` | `error: connection refused: timed out waiting for host` |
+| Both have not answered `y` within 60 seconds | `Request from "<YOUR_ID>" refused: timed out.` | `error: connection refused: timed out waiting for host` |
 
 When both have answered `y`, both computers show:
 ```
  DataChannel 'chat' open! Type messages:
 ```
-You can now use the [Chat](chat/README.md). Nothing typed before this line is sent.
+You can now use the [Chat](chat/README.md). Nothing typed before this line is sent. On Linux, the host then picks the screen to share and the client opens a window with it. See [Screen sharing](screen/README.md).
 
 ## Client commands and options
 `lightrdp host` waits for someone to connect. `lightrdp join HOST_ID` connects to the host with that ID; the host ID is required.
@@ -203,9 +207,13 @@ If the server is on the same computer as the client and was started without `--b
 Every command shows its options, defaults and examples with `--help`, for example `lightrdp join --help`. `lightrdp version` shows the version.
 
 ## Ending a session
-Press `Ctrl+C` in the terminal of the host or the client.
+Press `Ctrl+C` in the terminal of the host or the client, or close the screen window on the client.
 
-The other computer notices after about 30 seconds. It shows:
+The other computer ends the session right away and shows:
+```
+Session ended by the other computer.
+```
+If the other computer loses the network or LightRDP is killed, the other computer only notices after about 30 seconds. It then shows:
 ```
 Peer connection state changed: disconnected
 Peer connection state changed: failed
@@ -220,7 +228,7 @@ Press `Ctrl+C` in the server terminal to stop the server.
 ## Things to know
 - **One session at a time.** While the host is in a session, or is connecting to or deciding on a request, other computers that try to connect get `error: connection refused: host busy`. See [Host busy](../errors/host_busy.md).
 - **Only accept who you expect.** Anyone on your network who knows the host ID can send a request. Only answer `y` when you know who is connecting and the safety code is the same. Only run the host on networks you trust, and close it when you are done.
-- **The host connects before it is asked.** Anyone who knows the host ID can make the host connect and learn its IP addresses before the host answers. No chat message is exchanged before both people confirm the code.
+- **The host connects before it is asked.** Anyone who knows the host ID can make the host connect and learn its IP addresses before the host answers. No chat message and no picture of the screen is exchanged before both people confirm the code.
 - **The server can go away.** Once the two computers are connected, the chat keeps working even if the server stops. The client shows `Signaling server disconnected; P2P chat continues.`.
 - **Each ID can be used once.** Two computers cannot use the same ID at the same time. See [ID already registered](../errors/id_already_registered.md).
 

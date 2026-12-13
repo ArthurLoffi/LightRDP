@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v5"
+	"github.com/pion/webrtc/v5/pkg/media"
 )
 
 var config = webrtc.Configuration{
@@ -449,5 +451,184 @@ func waitForState(t *testing.T, peer *Peer, want webrtc.PeerConnectionState) {
 			t.Fatalf("Expected connection state '%v', got: %v", want, peer.pc.ConnectionState())
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestAddVideoTrackReachesRemote(t *testing.T) {
+	offerer := newTestPeer(t)
+	answerer := newTestPeer(t)
+
+	tracks := make(chan *webrtc.TrackRemote, 4)
+	answerer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+		tracks <- track
+	})
+
+	track := newH264Track(t)
+	sender, err := offerer.AddVideoTrack(track)
+	if err != nil {
+		t.Fatalf("Expected video track, got: %v", err)
+	}
+	if sender == nil {
+		t.Fatal("Expected RTP sender, got: nil")
+	}
+
+	offer, answer := connectPeersWithDescriptions(t, offerer, answerer)
+	assertMediaDirection(t, offer.SDP, "sendonly")
+	assertMediaDirection(t, answer.SDP, "recvonly")
+	writeSamples(t, track)
+
+	remote := waitTrack(t, tracks)
+	if _, _, err := remote.ReadRTP(); err != nil {
+		t.Fatalf("Expected RTP packet, got: %v", err)
+	}
+	if remote.Kind() != webrtc.RTPCodecTypeVideo {
+		t.Fatalf("Expected video track, got: %v", remote.Kind())
+	}
+	if !strings.EqualFold(remote.Codec().MimeType, webrtc.MimeTypeH264) {
+		t.Fatalf("Expected %s, got: %s", webrtc.MimeTypeH264, remote.Codec().MimeType)
+	}
+}
+
+func TestWriteRTCPReachesSender(t *testing.T) {
+	offerer := newTestPeer(t)
+	answerer := newTestPeer(t)
+
+	tracks := make(chan *webrtc.TrackRemote, 4)
+	answerer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+		tracks <- track
+	})
+
+	track := newH264Track(t)
+	sender, err := offerer.AddVideoTrack(track)
+	if err != nil {
+		t.Fatalf("Expected video track, got: %v", err)
+	}
+	connectPeersWithDescriptions(t, offerer, answerer)
+	writeSamples(t, track)
+
+	plis := make(chan struct{}, 1)
+	go func() {
+		for {
+			packets, _, err := sender.ReadRTCP()
+			if err != nil {
+				return
+			}
+			for _, packet := range packets {
+				if _, ok := packet.(*rtcp.PictureLossIndication); ok {
+					select {
+					case plis <- struct{}{}:
+					default:
+					}
+				}
+			}
+		}
+	}()
+
+	remote := waitTrack(t, tracks)
+	if _, _, err := remote.ReadRTP(); err != nil {
+		t.Fatalf("Expected RTP packet, got: %v", err)
+	}
+
+	deadline := time.After(10 * time.Second)
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-plis:
+			return
+		case <-ticker.C:
+			_ = answerer.WriteRTCP([]rtcp.Packet{&rtcp.PictureLossIndication{MediaSSRC: uint32(remote.SSRC())}})
+		case <-deadline:
+			t.Fatal("Expected PLI on the sender before timeout")
+		}
+	}
+}
+
+func writeSamples(t *testing.T, track *webrtc.TrackLocalStaticSample) {
+	t.Helper()
+
+	done := make(chan struct{})
+	finished := make(chan struct{})
+	t.Cleanup(func() {
+		close(done)
+		<-finished
+	})
+	go func() {
+		defer close(finished)
+		ticker := time.NewTicker(20 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				_ = track.WriteSample(media.Sample{Data: []byte{0, 0, 0, 1, 0x65, 0x88, 0x84}, Duration: 20 * time.Millisecond})
+			}
+		}
+	}()
+}
+
+func waitTrack(t *testing.T, tracks <-chan *webrtc.TrackRemote) *webrtc.TrackRemote {
+	t.Helper()
+
+	select {
+	case track := <-tracks:
+		return track
+	case <-time.After(10 * time.Second):
+		t.Fatal("Expected remote video track before timeout")
+		return nil
+	}
+}
+
+func newH264Track(t *testing.T) *webrtc.TrackLocalStaticSample {
+	t.Helper()
+
+	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{
+		MimeType:  webrtc.MimeTypeH264,
+		ClockRate: 90000,
+	}, "screen", "lightrdp")
+	if err != nil {
+		t.Fatalf("Expected track, got: %v", err)
+	}
+	return track
+}
+
+func connectPeersWithDescriptions(t *testing.T, offerer, answerer *Peer) (webrtc.SessionDescription, webrtc.SessionDescription) {
+	t.Helper()
+
+	offerer.OnICECandidate(func(c webrtc.ICECandidateInit) {
+		_ = answerer.AddICECandidate(c)
+	})
+	answerer.OnICECandidate(func(c webrtc.ICECandidateInit) {
+		_ = offerer.AddICECandidate(c)
+	})
+
+	offer, err := offerer.CreateOffer()
+	if err != nil {
+		t.Fatalf("Expected offer, got: %v", err)
+	}
+	answer, err := answerer.HandleOffer(offer)
+	if err != nil {
+		t.Fatalf("Expected answer, got: %v", err)
+	}
+	if err := offerer.HandleAnswer(answer); err != nil {
+		t.Fatalf("Expected offerer remote description, got: %v", err)
+	}
+	return offer, answer
+}
+
+func assertMediaDirection(t *testing.T, sdp, direction string) {
+	t.Helper()
+
+	video := strings.Count(sdp, "m=video ")
+	if video != 1 {
+		t.Fatalf("Expected 1 video section, got: %d", video)
+	}
+	section := sdp[strings.Index(sdp, "m=video "):]
+	if !strings.Contains(section, "a="+direction) {
+		t.Fatalf("Expected video section with a=%s, got: %s", direction, section)
+	}
+	if !strings.Contains(section, "H264/90000") {
+		t.Fatalf("Expected H264/90000 in video section, got: %s", section)
 	}
 }
