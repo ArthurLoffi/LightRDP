@@ -36,6 +36,9 @@ arthuroscarsoares@gmail.com
 - [Safety code not confirmed](safety_code_not_confirmed.md)
 - [Safety code commitment mismatch](safety_code_commitment_mismatch.md)
 - [Safety code exchange failed](safety_code_handshake_failed.md)
+- [Screen capture unavailable](screen_capture_unavailable.md)
+- [Screen encoder failed](screen_encoder_failed.md)
+- [Screen viewer unavailable](screen_viewer_unavailable.md)
 
 ## For agents
 Document each error in its own `.md` file in this folder, and add a link to it in the list above. Each error must have:

@@ -103,15 +103,15 @@ The client is bound to its value before it sees the host's value, and the host s
 Both computers must run a LightRDP version with this exchange. Older versions cannot connect to newer ones.
 
 1. Compare the code with the other person by phone, in person, or another way that does not go through LightRDP.
-2. On the host, answer `y` to `Accept "<ID>" with this code? [y/N]` only if the code is the same and you know who is connecting.
+2. On the host, answer `y` to `Accept "<ID>" and share your screen with this code? [y/N]` only if the code is the same, you know who is connecting, and you want them to see your screen.
 3. On the client, answer `y` to `Same code on the host? [y/N]` only if the code is the same.
 
-The chat opens only after both people answer `y`. Any other answer closes the connection on both computers.
+The chat and the screen sharing start only after both people answer `y`. Any other answer closes the connection on both computers.
 
 If the codes are different, answer `n`, check the server address and certificate, and try again. If they are different again, do not use that network or that server.
 
 ## Things to know
 - On the first connection to a server without `--ca`, the client trusts whatever certificate it receives for that address, even if the server has a certificate from a public authority. If someone on the network pretends to be the server at that moment, the client saves their certificate. After the first connection, any other certificate makes the client ask. Always compare the fingerprint with the server log after the first connection; the safety code still protects the connection between the two computers.
-- The host is asked only after the two computers are connected. Anyone who knows the host ID can make the host connect and learn the host's IP addresses before the host answers. No chat message is exchanged before both people confirm.
+- The host is asked only after the two computers are connected. Anyone who knows the host ID can make the host connect and learn the host's IP addresses before the host answers. No chat message and no picture of the screen is exchanged before both people confirm.
 - The server still sees the IP addresses of both computers.
 - A new code is calculated for every connection, even between the same two computers.

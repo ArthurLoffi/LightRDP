@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v5"
 )
 
@@ -66,6 +67,26 @@ func (p *Peer) CreateDataChannel(label string) (*webrtc.DataChannel, error) {
 		return nil, fmt.Errorf("peer: create data channel: %w", err)
 	}
 	return dc, nil
+}
+
+// AddVideoTrack is used by the offerer, before CreateOffer, to send a track.
+func (p *Peer) AddVideoTrack(track webrtc.TrackLocal) (*webrtc.RTPSender, error) {
+	transceiver, err := p.pc.AddTransceiverFromTrack(track, webrtc.RTPTransceiverInit{
+		Direction: webrtc.RTPTransceiverDirectionSendonly,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("peer: add video track: %w", err)
+	}
+	return transceiver.Sender(), nil
+}
+
+// OnTrack is used by the answerer: the track is sent by the other side.
+func (p *Peer) OnTrack(fn func(*webrtc.TrackRemote, *webrtc.RTPReceiver)) {
+	p.pc.OnTrack(fn)
+}
+
+func (p *Peer) WriteRTCP(packets []rtcp.Packet) error {
+	return p.pc.WriteRTCP(packets)
 }
 
 // CreateOffer creates the offer and sets it as the local description.

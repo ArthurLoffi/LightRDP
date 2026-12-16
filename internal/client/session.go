@@ -12,6 +12,7 @@ import (
 	"github.com/pion/webrtc/v5"
 
 	"LightRDP/internal/peer"
+	"LightRDP/internal/screen"
 	"LightRDP/internal/signaling"
 	"LightRDP/internal/transport"
 )
@@ -48,9 +49,17 @@ type session struct {
 	peer     *peer.Peer
 	chat     *chat
 
+	screen *screenBackend
+	share  *screenShare
+	view   *screenView
+	viewer screen.Viewer
+
 	connected  atomic.Bool
 	states     chan peerState
 	handshakes chan safetyHandshakeResult
+	opens      chan *chat
+	closes     chan *chat
+	screenErrs chan screenError
 
 	lines          <-chan stdinLine
 	confirmTimeout time.Duration
@@ -72,6 +81,9 @@ func newSession(ctx context.Context, conn *transport.Conn, cfg webrtc.Configurat
 		selfID:     selfID,
 		states:     make(chan peerState, 16),
 		handshakes: make(chan safetyHandshakeResult, 16),
+		opens:      make(chan *chat, 16),
+		closes:     make(chan *chat, 16),
+		screenErrs: make(chan screenError, 16),
 
 		confirmTimeout:   hostConfirmTimeout,
 		answerGrace:      hostAnswerGrace,
@@ -80,8 +92,34 @@ func newSession(ctx context.Context, conn *transport.Conn, cfg webrtc.Configurat
 }
 
 func (s *session) close() {
+	s.closePeer()
+}
+
+// closePeer stops the screen capture before the peer is closed, so no
+// sample is written to a closed peer, then waits for every screen goroutine.
+func (s *session) closePeer() {
+	stopped := false
+	share, view := s.share, s.view
+	if share != nil {
+		stopped = share.stop()
+	}
+	if s.chat != nil {
+		s.chat.closeChannel()
+	}
 	if s.peer != nil {
 		_ = s.peer.Close()
+	}
+	if share != nil {
+		share.wait()
+		s.share = nil
+	}
+	if view != nil {
+		stopped = view.stop() || stopped
+		s.view = nil
+		s.viewer = nil
+	}
+	if stopped {
+		fmt.Println("Screen sharing stopped.")
 	}
 }
 
@@ -97,6 +135,10 @@ func (s *session) join(hostID string) error {
 	}
 	// The answerer receives the DataChannel created by the other side.
 	s.peer.OnDataChannel(s.chat.attach)
+	if s.screen != nil {
+		s.view = newScreenView(s.screen, s.peer.WriteRTCP, s.reportScreenError)
+		s.peer.OnTrack(s.view.onTrack)
+	}
 
 	return s.send(signaling.TypeConnect, hostID, nil)
 }
@@ -110,6 +152,10 @@ func (s *session) loop() error {
 		var answers <-chan stdinLine
 		if !s.confirmed {
 			answers = lines
+		}
+		var viewerDone <-chan struct{}
+		if s.viewer != nil {
+			viewerDone = s.viewer.Done()
 		}
 
 		select {
@@ -126,6 +172,25 @@ func (s *session) loop() error {
 			if err := s.onSafetyHandshake(result); err != nil {
 				return err
 			}
+
+		case c := <-s.opens:
+			if err := s.onChatOpen(c); err != nil {
+				return err
+			}
+
+		case c := <-s.closes:
+			if c == s.chat && s.chatOpen() {
+				fmt.Println("Session ended by the other computer.")
+				return nil
+			}
+
+		case e := <-s.screenErrs:
+			if s.isCurrentScreen(e.owner) {
+				return e.err
+			}
+
+		case <-viewerDone:
+			return s.viewer.Err()
 
 		case <-s.handshakeExpired:
 			return handshakeFailed("timed out")
@@ -255,6 +320,14 @@ func (s *session) onConnect(from string) error {
 	}
 	s.chat.attach(dc)
 
+	if s.screen != nil {
+		share, err := newScreenShare(s.peer, s.screen)
+		if err != nil {
+			return err
+		}
+		s.share = share
+	}
+
 	offer, err := s.peer.CreateOffer()
 	if err != nil {
 		return err
@@ -330,6 +403,9 @@ func (s *session) askSafetyCode(joinerNonce, hostNonce []byte) error {
 	hostFingerprint, joinerFingerprint := fingerprints.Remote, fingerprints.Local
 	if !s.joining {
 		question = fmt.Sprintf("Accept %q with this code? [y/N] ", sanitize(s.remoteID))
+		if s.share != nil {
+			question = fmt.Sprintf("Accept %q and share your screen with this code? [y/N] ", sanitize(s.remoteID))
+		}
 		hostFingerprint, joinerFingerprint = fingerprints.Local, fingerprints.Remote
 	}
 	code := safetyCode(hostFingerprint, joinerFingerprint, joinerNonce, hostNonce)
@@ -366,9 +442,36 @@ func (s *session) onAnswer(line stdinLine) error {
 
 	s.question = ""
 	s.confirmed = true
-	s.confirmExpired = nil
-	s.chat.confirmLocal()
+	if s.chat.confirmLocal() {
+		return s.onChatOpen(s.chat)
+	}
 	return nil
+}
+
+// onChatOpen starts the screen sharing once the session is confirmed by
+// both sides, only for the chat of the current attempt.
+func (s *session) onChatOpen(c *chat) error {
+	if c != s.chat || !s.chatOpen() {
+		return nil
+	}
+	s.confirmExpired = nil
+	if s.share != nil {
+		s.share.start(s.ctx, s.reportScreenError)
+		fmt.Printf("Sharing your screen with %q.\n", sanitize(s.remoteID))
+	}
+	if s.view != nil && s.view.hasTrack() && s.viewer == nil {
+		viewer, err := s.view.start("LightRDP - " + sanitize(s.remoteID))
+		if err != nil {
+			return err
+		}
+		s.viewer = viewer
+		fmt.Printf("Showing the screen of %q.\n", sanitize(s.remoteID))
+	}
+	return nil
+}
+
+func (s *session) isCurrentScreen(owner any) bool {
+	return (s.share != nil && owner == s.share) || (s.view != nil && owner == s.view)
 }
 
 func (s *session) refuse() error {
@@ -386,7 +489,7 @@ func (s *session) refuse() error {
 }
 
 func (s *session) onConfirmTimeout() error {
-	if s.peer == nil || s.confirmed {
+	if s.peer == nil || !s.chat.expire() {
 		s.confirmExpired = nil
 		return nil
 	}
@@ -398,9 +501,7 @@ func (s *session) onConfirmTimeout() error {
 
 func (s *session) dropAttempt() string {
 	from := s.remoteID
-	if s.peer != nil {
-		_ = s.peer.Close()
-	}
+	s.closePeer()
 	s.peer = nil
 	s.chat = nil
 	s.remoteID = ""
@@ -432,6 +533,8 @@ func (s *session) startPeer(remoteID string) error {
 	s.chat = &chat{
 		handshake: safetyHandshake{joining: s.joining},
 		report:    s.reportSafetyHandshake,
+		opened:    s.reportChatOpen,
+		closed:    s.reportChatClosed,
 	}
 
 	// Trickle ICE: each local candidate goes to the other side as soon as it appears.
@@ -452,6 +555,27 @@ func (s *session) startPeer(remoteID string) error {
 	})
 
 	return nil
+}
+
+func (s *session) reportChatOpen(c *chat) {
+	select {
+	case s.opens <- c:
+	case <-s.ctx.Done():
+	}
+}
+
+func (s *session) reportChatClosed(c *chat) {
+	select {
+	case s.closes <- c:
+	case <-s.ctx.Done():
+	}
+}
+
+func (s *session) reportScreenError(e screenError) {
+	select {
+	case s.screenErrs <- e:
+	case <-s.ctx.Done():
+	}
 }
 
 func (s *session) reportSafetyHandshake(result safetyHandshakeResult) {

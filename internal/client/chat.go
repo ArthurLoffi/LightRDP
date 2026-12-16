@@ -48,9 +48,12 @@ type chat struct {
 	handshake       safetyHandshake
 	handshakeFailed bool
 	report          func(safetyHandshakeResult)
+	opened          func(*chat)
+	closed          func(*chat)
 	localConfirmed  bool
 	remoteConfirmed bool
 	open            bool
+	expired         bool
 	openedAt        time.Time
 }
 
@@ -61,15 +64,35 @@ func (c *chat) attach(dc *webrtc.DataChannel) {
 
 	dc.OnOpen(c.onChannelOpen)
 	dc.OnMessage(c.onMessage)
+	dc.OnClose(c.onChannelClose)
+}
+
+func (c *chat) onChannelClose() {
+	if c.closed != nil {
+		c.closed(c)
+	}
+}
+
+func (c *chat) closeChannel() {
+	c.mu.Lock()
+	channel := c.channel
+	c.mu.Unlock()
+	if channel != nil {
+		_ = channel.Close()
+	}
 }
 
 func (c *chat) onChannelOpen() {
-	if result := c.openChannel(); result != nil {
+	result, opened := c.openChannel()
+	if opened {
+		c.notifyOpened()
+	}
+	if result != nil {
 		c.report(*result)
 	}
 }
 
-func (c *chat) openChannel() *safetyHandshakeResult {
+func (c *chat) openChannel() (*safetyHandshakeResult, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -77,19 +100,25 @@ func (c *chat) openChannel() *safetyHandshakeResult {
 	if c.localConfirmed {
 		c.sendConfirmation()
 	}
-	c.openIfReady()
+	opened := c.openIfReady()
 
 	if !c.handshake.joining {
-		return nil
+		return nil, opened
 	}
 	message, err := c.handshake.start()
 	if err == nil {
 		err = c.channel.SendText(message)
 	}
 	if err != nil {
-		return c.failHandshake(err)
+		return c.failHandshake(err), opened
 	}
-	return nil
+	return nil, opened
+}
+
+func (c *chat) notifyOpened() {
+	if c.opened != nil {
+		c.opened(c)
+	}
 }
 
 func (c *chat) failHandshake(err error) *safetyHandshakeResult {
@@ -97,18 +126,32 @@ func (c *chat) failHandshake(err error) *safetyHandshakeResult {
 	return &safetyHandshakeResult{chat: c, err: err}
 }
 
-func (c *chat) confirmLocal() {
+// confirmLocal reports whether this confirmation opened the chat.
+func (c *chat) confirmLocal() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if c.localConfirmed {
-		return
+		return false
 	}
 	c.localConfirmed = true
 	if c.channelOpen {
 		c.sendConfirmation()
 	}
-	c.openIfReady()
+	return c.openIfReady()
+}
+
+// expire stops the chat from opening later, and reports false if it is
+// already open.
+func (c *chat) expire() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.open {
+		return false
+	}
+	c.expired = true
+	return true
 }
 
 func (c *chat) isOpen() bool {
@@ -126,20 +169,26 @@ func (c *chat) onMessage(msg webrtc.DataChannelMessage) {
 		return
 	}
 
+	if c.receiveText(msg) {
+		c.notifyOpened()
+	}
+}
+
+func (c *chat) receiveText(msg webrtc.DataChannelMessage) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if !c.remoteConfirmed {
 		if c.handshake.done && msg.IsString && string(msg.Data) == safetyCodeConfirmedMessage {
 			c.remoteConfirmed = true
-			c.openIfReady()
+			return c.openIfReady()
 		}
-		return
+		return false
 	}
-	if !c.open {
-		return
+	if c.open {
+		fmt.Printf("< %s\n", sanitize(string(msg.Data)))
 	}
-	fmt.Printf("< %s\n", sanitize(string(msg.Data)))
+	return false
 }
 
 func (c *chat) receiveHandshake(msg webrtc.DataChannelMessage) (*safetyHandshakeResult, bool) {
@@ -174,15 +223,16 @@ func (c *chat) sendConfirmation() {
 	}
 }
 
-func (c *chat) openIfReady() {
-	if c.open || !c.handshake.done || !c.channelOpen || !c.localConfirmed || !c.remoteConfirmed {
-		return
+func (c *chat) openIfReady() bool {
+	if c.open || c.expired || !c.handshake.done || !c.channelOpen || !c.localConfirmed || !c.remoteConfirmed {
+		return false
 	}
 	c.open = true
 	c.openedAt = time.Now()
 
 	fmt.Printf("\n DataChannel '%s' open! Type messages: \n", sanitize(c.channel.Label()))
 	go c.forwardInput(c.channel, c.openedAt)
+	return true
 }
 
 func (c *chat) forwardInput(dc *webrtc.DataChannel, openedAt time.Time) {
