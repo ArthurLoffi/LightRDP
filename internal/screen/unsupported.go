@@ -1,4 +1,4 @@
-//go:build !linux || !cgo
+//go:build !(windows && amd64) && !(linux && cgo)
 
 package screen
 

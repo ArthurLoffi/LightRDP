@@ -119,6 +119,9 @@ func (d *openH264Decoder) decode(accessUnit []byte) (*image.RGBA, error) {
 	if len(accessUnit) == 0 {
 		return nil, nil
 	}
+	if err := checkAccessUnitPictureSize(accessUnit); err != nil {
+		return nil, err
+	}
 	var width, height C.int
 	status := C.lrdp_decoder_decode(d.decoder, (*C.uchar)(unsafe.Pointer(&accessUnit[0])), C.int(len(accessUnit)), &width, &height)
 	if status < 0 {

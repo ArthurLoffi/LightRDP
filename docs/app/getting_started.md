@@ -9,7 +9,7 @@ A session needs three parts:
 ## What you can do today
 - Connect two computers on the same network.
 - Send text messages between them. See [Chat](chat/README.md).
-- See the host's screen on the client (Linux). See [Screen sharing](screen/README.md).
+- See the host's screen on the client (Linux and Windows). See [Screen sharing](screen/README.md).
 
 ### Not available yet
 - Controlling the other computer's mouse and keyboard.
@@ -169,7 +169,6 @@ The host is asked:
 ```
 Accept "<YOUR_ID>" and share your screen with this code? [y/N]
 ```
-On Windows, where screen sharing is not available, the host is asked `Accept "<YOUR_ID>" with this code? [y/N]`.
 The client is asked:
 ```
 Same code on the host? [y/N]
@@ -191,7 +190,7 @@ When both have answered `y`, both computers show:
 ```
  DataChannel 'chat' open! Type messages:
 ```
-You can now use the [Chat](chat/README.md). Nothing typed before this line is sent. On Linux, the host then picks the screen to share and the client opens a window with it. See [Screen sharing](screen/README.md).
+You can now use the [Chat](chat/README.md). Nothing typed before this line is sent. The host then picks the screen to share and the client opens a window with it. See [Screen sharing](screen/README.md).
 
 ## Client commands and options
 `lightrdp host` waits for someone to connect. `lightrdp join HOST_ID` connects to the host with that ID; the host ID is required.
