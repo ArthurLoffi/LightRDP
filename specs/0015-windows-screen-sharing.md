@@ -5,7 +5,7 @@
 | Status | In review |
 | Author | ArthurLoffi |
 | Created | 2026-12-17 |
-| Pull request | |
+| Pull request | https://github.com/ArthurLoffi/LightRDP/pull/29 |
 
 <!--
 Status values:
