@@ -186,11 +186,16 @@ func TestInvalidCAFile(t *testing.T) {
 		t.Fatalf("Expected file written, got: %v", err)
 	}
 
+	_, openErr := os.Open(missing)
+	if openErr == nil {
+		t.Fatalf("Expected %s to not exist", missing)
+	}
+
 	cases := map[string]struct {
 		args []string
 		want string
 	}{
-		"host missing file": {[]string{"host", "--ca", missing}, "error: --ca: open " + missing + ": no such file or directory"},
+		"host missing file": {[]string{"host", "--ca", missing}, "error: --ca: " + openErr.Error()},
 		"join invalid PEM":  {[]string{"join", "HOST", "--ca", invalid}, "error: --ca: no valid PEM certificate in " + invalid},
 	}
 	for name, c := range cases {
