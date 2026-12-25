@@ -5,6 +5,8 @@ package screen
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -168,4 +170,42 @@ func absDiff(a, b uint8) uint8 {
 		return a - b
 	}
 	return b - a
+}
+
+func TestDecoderRejectsLargePictures(t *testing.T) {
+	decoder, err := newDecoder()
+	if err != nil {
+		t.Fatalf("Expected decoder, got: %v", err)
+	}
+	t.Cleanup(decoder.close)
+
+	sps := testSPS{profile: 66, widthMacroblocks: 512, heightMapUnits: 272, frameOnly: true}
+	_, err = decoder.decode(annexB(sps.bytes(), []byte{0x68, 0xce, 0x3c, 0x80}))
+	if err == nil || err.Error() != "screen viewer unavailable: unsupported picture size" {
+		t.Fatalf("Expected 'screen viewer unavailable: unsupported picture size', got: %v", err)
+	}
+}
+
+func TestDecoderReadsCommittedTestVector(t *testing.T) {
+	accessUnit, err := os.ReadFile(filepath.Join("testdata", "openh264_keyframe_320x240.h264"))
+	if err != nil {
+		t.Fatalf("Expected test vector, got: %v", err)
+	}
+	decoder, err := newDecoder()
+	if err != nil {
+		t.Fatalf("Expected decoder, got: %v", err)
+	}
+	t.Cleanup(decoder.close)
+
+	picture, err := decoder.decode(accessUnit)
+	if err != nil || picture == nil {
+		t.Fatalf("Expected decoded picture, got: %v, %v", picture, err)
+	}
+	if size := picture.Bounds().Size(); size.X != 320 || size.Y != 240 {
+		t.Fatalf("Expected 320x240 picture, got: %v", size)
+	}
+	pixel := picture.RGBAAt(160, 120)
+	if absDiff(pixel.R, 200) > 12 || absDiff(pixel.G, 40) > 12 || absDiff(pixel.B, 30) > 12 {
+		t.Fatalf("Expected color near (200, 40, 30), got: %v", pixel)
+	}
 }

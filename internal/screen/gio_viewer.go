@@ -1,4 +1,4 @@
-//go:build linux && cgo
+//go:build (linux && cgo) || (windows && amd64)
 
 package screen
 
@@ -15,9 +15,14 @@ import (
 	"gioui.org/op/paint"
 )
 
+type decoder interface {
+	decode(accessUnit []byte) (*image.RGBA, error)
+	close()
+}
+
 type gioViewer struct {
 	window  *app.Window
-	decoder *openH264Decoder
+	decoder decoder
 
 	mu      sync.Mutex
 	picture *image.RGBA
@@ -31,14 +36,14 @@ func NewViewer(title string) (Viewer, error) {
 	if err := CheckViewer(); err != nil {
 		return nil, err
 	}
-	decoder, err := newDecoder()
+	h264Decoder, err := newDecoder()
 	if err != nil {
 		return nil, err
 	}
 	window := new(app.Window)
 	window.Option(app.Title(title), app.Size(1280, 720))
 
-	v := &gioViewer{window: window, decoder: decoder, done: make(chan struct{})}
+	v := &gioViewer{window: window, decoder: h264Decoder, done: make(chan struct{})}
 	go v.run()
 	return v, nil
 }

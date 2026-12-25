@@ -3,6 +3,7 @@ package cli
 import (
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -23,6 +24,9 @@ func TestVersion(t *testing.T) {
 func TestVersionInjectedAtBuildTime(t *testing.T) {
 	const injectedVersion = "v9.9.9"
 	binaryPath := filepath.Join(t.TempDir(), "lightrdp")
+	if runtime.GOOS == "windows" {
+		binaryPath += ".exe"
+	}
 
 	build := exec.Command("go", "build", "-trimpath",
 		"-ldflags", "-X LightRDP/internal/cli.Version="+injectedVersion,
