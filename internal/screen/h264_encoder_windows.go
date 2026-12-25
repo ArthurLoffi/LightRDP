@@ -5,6 +5,8 @@ package screen
 import (
 	"errors"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 const (
@@ -17,9 +19,24 @@ var h264EncoderCLSID = mustGUID("{6CA50344-051A-4DED-9779-A43305165E35}")
 
 var errNoEncoder = errors.New("no H.264 encoder")
 
+type encoderTransform interface {
+	setCodecValue(api *windows.GUID, kind uint16, value uint64) bool
+	processInput(sample *comObject) uint32
+	processOutput(size int) ([]byte, uint32)
+	release()
+}
+
+var openEncoderTransform = func(width, height int) (encoderTransform, error) {
+	transform, err := newEncoderTransform(width, height)
+	if err != nil {
+		return nil, err
+	}
+	return transform, nil
+}
+
 type mediaFoundationEncoder struct {
 	worker         *comWorker
-	transform      *mediaTransform
+	transform      encoderTransform
 	width          int
 	height         int
 	frames         int64
@@ -94,9 +111,8 @@ func (e *mediaFoundationEncoder) Encode(frame Frame) ([]byte, error) {
 
 func (e *mediaFoundationEncoder) encode(width, height int, keyframe bool) ([]byte, error) {
 	if e.transform == nil || e.width != width || e.height != height {
-		e.transform.release()
-		e.transform = nil
-		transform, err := newEncoderTransform(width, height)
+		e.releaseTransform()
+		transform, err := openEncoderTransform(width, height)
 		if err != nil {
 			return nil, err
 		}
@@ -105,10 +121,9 @@ func (e *mediaFoundationEncoder) encode(width, height int, keyframe bool) ([]byt
 		keyframe = false
 	}
 	if keyframe && !e.transform.setCodecValue(&codecForceKeyframe, variantUInt32, 1) {
-		e.transform.release()
-		transform, err := newEncoderTransform(width, height)
+		e.releaseTransform()
+		transform, err := openEncoderTransform(width, height)
 		if err != nil {
-			e.transform = nil
 			return nil, err
 		}
 		e.transform = transform
@@ -189,6 +204,13 @@ func newEncoderTransform(width, height int) (*mediaTransform, error) {
 	return transform, nil
 }
 
+func (e *mediaFoundationEncoder) releaseTransform() {
+	if e.transform != nil {
+		e.transform.release()
+		e.transform = nil
+	}
+}
+
 func (e *mediaFoundationEncoder) ForceKeyframe() {
 	e.keyframeNeeded = true
 }
@@ -199,8 +221,7 @@ func (e *mediaFoundationEncoder) Close() error {
 	}
 	e.closed = true
 	e.worker.run(func() {
-		e.transform.release()
-		e.transform = nil
+		e.releaseTransform()
 		stopMediaFoundation()
 	})
 	e.worker.stop()

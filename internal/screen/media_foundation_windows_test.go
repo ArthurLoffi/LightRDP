@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 func requireMediaFoundationH264(t *testing.T) {
@@ -168,21 +170,79 @@ func TestMediaFoundationEncoderRejectsInvalidFrames(t *testing.T) {
 	}
 }
 
+type silentEncoderTransform struct {
+	mu             sync.Mutex
+	inputs         int
+	outputRequests int
+	released       bool
+}
+
+func (t *silentEncoderTransform) setCodecValue(*windows.GUID, uint16, uint64) bool {
+	return true
+}
+
+func (t *silentEncoderTransform) processInput(*comObject) uint32 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.inputs++
+	return 0
+}
+
+func (t *silentEncoderTransform) processOutput(int) ([]byte, uint32) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.outputRequests++
+	return nil, mfTransformNeedMoreInput
+}
+
+func (t *silentEncoderTransform) release() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.released = true
+}
+
+func (t *silentEncoderTransform) counts() (inputs, outputRequests int, released bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.inputs, t.outputRequests, t.released
+}
+
 func TestMediaFoundationEncodeDoesNotWaitForOutput(t *testing.T) {
 	requireMediaFoundationH264(t)
-	encoder := newWindowsTestEncoder(t)
-	frame := solidFrame(640, 480, PixelFormatBGRX, 50, 60, 70)
-	encodeUntilOutput(t, encoder, frame)
+	transform := &silentEncoderTransform{}
+	saved := openEncoderTransform
+	t.Cleanup(func() { openEncoderTransform = saved })
+	openEncoderTransform = func(int, int) (encoderTransform, error) { return transform, nil }
 
-	started := time.Now()
+	encoder, err := NewEncoder()
+	if err != nil {
+		t.Fatalf("Expected encoder, got: %v", err)
+	}
+	frame := solidFrame(64, 64, PixelFormatBGRX, 50, 60, 70)
 	const frames = 30
 	for range frames {
-		if _, err := encoder.Encode(frame); err != nil {
-			t.Fatalf("Expected encoded frame, got: %v", err)
+		started := time.Now()
+		accessUnit, err := encoder.Encode(frame)
+		elapsed := time.Since(started)
+		if err != nil {
+			t.Fatalf("Expected no error while the encoder has no output, got: %v", err)
+		}
+		if accessUnit != nil {
+			t.Fatalf("Expected no access unit while the encoder has no output, got: %v", accessUnit)
+		}
+		if elapsed > FrameInterval {
+			t.Fatalf("Expected Encode to return within one frame interval, got: %v", elapsed)
 		}
 	}
-	if average := time.Since(started) / frames; average > FrameInterval {
-		t.Fatalf("Expected Encode to return within one frame interval, got an average of %v", average)
+	inputs, outputRequests, _ := transform.counts()
+	if inputs != frames || outputRequests != frames {
+		t.Fatalf("Expected %d inputs and %d output requests, got: %d and %d", frames, frames, inputs, outputRequests)
+	}
+	if err := encoder.Close(); err != nil {
+		t.Fatalf("Expected no error on Close, got: %v", err)
+	}
+	if _, _, released := transform.counts(); !released {
+		t.Fatal("Expected Close to release the encoder transform")
 	}
 }
 
