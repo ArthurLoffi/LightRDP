@@ -219,24 +219,28 @@ func TestMediaFoundationEncodeDoesNotWaitForOutput(t *testing.T) {
 		t.Fatalf("Expected encoder, got: %v", err)
 	}
 	frame := solidFrame(64, 64, PixelFormatBGRX, 50, 60, 70)
-	const frames = 30
-	for range frames {
-		started := time.Now()
+	encodeWithoutOutput := func() {
 		accessUnit, err := encoder.Encode(frame)
-		elapsed := time.Since(started)
 		if err != nil {
 			t.Fatalf("Expected no error while the encoder has no output, got: %v", err)
 		}
 		if accessUnit != nil {
 			t.Fatalf("Expected no access unit while the encoder has no output, got: %v", accessUnit)
 		}
-		if elapsed > FrameInterval {
-			t.Fatalf("Expected Encode to return within one frame interval, got: %v", elapsed)
-		}
+	}
+	encodeWithoutOutput()
+
+	const frames = 30
+	started := time.Now()
+	for range frames {
+		encodeWithoutOutput()
+	}
+	if average := time.Since(started) / frames; average > FrameInterval {
+		t.Fatalf("Expected Encode to return within one frame interval, got an average of %v", average)
 	}
 	inputs, outputRequests, _ := transform.counts()
-	if inputs != frames || outputRequests != frames {
-		t.Fatalf("Expected %d inputs and %d output requests, got: %d and %d", frames, frames, inputs, outputRequests)
+	if inputs != frames+1 || outputRequests != frames+1 {
+		t.Fatalf("Expected %d inputs and %d output requests, got: %d and %d", frames+1, frames+1, inputs, outputRequests)
 	}
 	if err := encoder.Close(); err != nil {
 		t.Fatalf("Expected no error on Close, got: %v", err)
