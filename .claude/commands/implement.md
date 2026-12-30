@@ -14,15 +14,16 @@ Implement the spec: $ARGUMENTS
    - The spec needs a new dependency or a breaking change that the spec does not explicitly approve.
 4. Read the code the spec touches before changing anything.
 
-## 2. Branch
-1. Run `git status`. If there are uncommitted changes, stop and ask.
-2. Run `git fetch origin` and create a new branch from `origin/master`:
-   - `feat/NNNN-<slug>` for features, `fix/NNNN-<slug>` for fixes.
-   - Run `git branch --unset-upstream` so the branch does not track `master`.
-3. Never commit to `master`.
+## 2. Worktree and branch
+1. Run `git status`. The spec you are implementing may be uncommitted, because `/spec` does not commit it. If there are any other uncommitted changes, stop and ask.
+2. Run `git fetch origin` and create a worktree with a new branch from `origin/master`: `git worktree add --no-track -b <branch> .claude/worktrees/<slug> origin/master`.
+   - `<branch>` is `feat/<slug>` for features and `fix/<slug>` for fixes. Leave the spec number out of the name.
+3. If the spec is uncommitted, copy it to the same path in the worktree, so it is part of the pull request.
+4. Do every following step inside the worktree.
+5. Never commit to `master`.
 
 ## 3. Implement
-1. Implement only what is in the spec's "Scope" and "Requirements". Write anything else you notice in the pull request, not in the code.
+1. Implement only what is in the spec's "Scope" and "Requirements". Write anything else you notice in the pull request, not in the code. The exception is a security problem in code this branch did not change: the repository is public, so report it only to the author, in the final answer.
 2. Follow the existing patterns of the codebase.
 3. Do not add comments to the code.
 4. Add tests for every requirement. Never weaken or special-case tests to make them pass.
@@ -33,7 +34,7 @@ Implement the spec: $ARGUMENTS
    - `README.md` if the getting-started instructions changed.
 
 ## 4. Verify
-1. Run `gofmt -l .`, `go vet ./...` and `go test -race ./...`. All must pass.
+1. Run `gofmt -l .`, `go vet ./...`, `go test -race ./...` and `golangci-lint run`. All must pass. If `golangci-lint` is not installed, do not install it: say so in the final answer, and CI runs it on the pull request.
 2. Check every item in "Acceptance criteria". Mark the ones that are done with `[x]` in the spec. If one cannot be met, stop and ask.
 
 ## 5. Security review

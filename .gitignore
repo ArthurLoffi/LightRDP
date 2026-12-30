@@ -43,3 +43,6 @@ dist/
 
 # Server certificates saved by the client (trust on first use)
 known_servers/
+
+# Worktrees of other tasks
+.claude/worktrees/

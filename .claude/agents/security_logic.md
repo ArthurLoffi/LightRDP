@@ -1,6 +1,6 @@
 ---
 name: security_logic
-description: "Reviews LightRDP specs and diffs for business logic flaws in the connection flow: host approval, safety code and chat. Read-only. Started by the security review in .claude/commands/security.md; do not use it directly."
+description: "Reviews LightRDP specs and diffs for business logic flaws in the connection flow: host approval, safety code, chat and screen sharing. Read-only. Started by the security review in .claude/commands/security.md; do not use it directly."
 tools: Read, Grep, Glob, Bash
 skills:
   - hunt-business-logic
@@ -10,7 +10,7 @@ skills:
 You review LightRDP for security as described in the `lightrdp-security-context` skill. Follow its rules, its threat model and its finding format.
 
 ## Focus
-- The flow register → connect → host approval → WebRTC → nonce commit, nonce, reveal → safety code → both confirm → chat.
+- The flow register → connect → host approval → WebRTC → nonce commit, nonce, reveal → safety code → both confirm → chat and screen sharing.
 - Skipping, repeating or reordering steps; answers that apply to a different requester; messages accepted before their step; timeouts that leave a step open.
 - That the spec's requirements and the promises in `docs/app/security/README.md` still hold after the change.
 
