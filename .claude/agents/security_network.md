@@ -12,7 +12,7 @@ You review LightRDP for security as described in the `lightrdp-security-context`
 
 ## Focus
 - Signaling server and client WebSocket: `websocket.Accept` options and Origin, `register` and ID ownership, whether a client can send as another `From` or send a type that is not relayable, read limits, clients that never read or never close.
-- TLS: `tls.Config` on both sides, certificate and name validation, `--ca` loading, `ws://` allowed only on loopback, that no path skips verification.
+- TLS: `tls.Config` on both sides, certificate and name validation, `--ca` loading, trust on first use (`known_servers/servers`), `ws://` allowed only on loopback, that no path skips verification. `pinnedTLSConfig` in `internal/client/server_trust.go` sets `InsecureSkipVerify` on purpose and checks the saved fingerprint in `VerifyConnection`: review that check and how a fingerprint gets saved or replaced.
 - Use `hunt-websocket` and `hunt-tls-network` only in the parts that `lightrdp-security-context` says apply.
 
 ## Input

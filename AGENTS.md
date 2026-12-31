@@ -5,6 +5,9 @@ LightRDP is a remote help desk tool, similar to RustDesk and AnyDesk, built to b
 - Go 1.26.9
 - pion/webrtc v5
 - coder/websocket v1
+- spf13/cobra v1 (CLI)
+- Gio (window that shows the screen)
+- Screen capture and H.264: PipeWire and OpenH264 through cgo on Linux, system APIs without cgo on Windows
 
 ## Folder Structure
 - `cmd/`: application entry point (`lightrdp`, with the `server`, `host`, `join` and `version` commands).
@@ -16,7 +19,7 @@ LightRDP is a remote help desk tool, similar to RustDesk and AnyDesk, built to b
 - `.claude/skills/`: skills preloaded by the reviewers. The `hunt-*` and `triage-validation` skills come from Claude-BugHunter (see `.claude/THIRD_PARTY_NOTICES.md`) and are not edited here; `lightrdp-security-context` adapts them to LightRDP. Skill folders use kebab-case, as required by the skill format.
 
 ## Conventions
-- File names: use `snake_case`.
+- File names: use `snake_case`, except specs (`NNNN-<kebab-case-slug>.md`) and skill folders (kebab-case).
 - Tests: every new feature must have tests.
 - Tests: never write code that only exists to make tests pass (no special-casing tests, no weakened assertions).
 - Tests: with `coder/websocket`, a read whose context expires closes the connection. Never retry a read on the same connection after a timeout.
@@ -42,7 +45,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - `### Security`: vulnerability fixes
 
 ### Entry format
-- One line per change, starting with a verb in the imperative (e.g., "Add `--timeout` to the `client` command").
+- One line per change, starting with a verb in the imperative (e.g., "Add `--timeout` to the `join` command").
 - Write for the people who use the program, not for people reading the code. Describe what changes for the user, not how it was implemented.
 - Wrap commands and flags in backticks.
 - Breaking changes must start with **BREAKING:**.
@@ -74,7 +77,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ## Do NOT
 - Install dependencies without asking first.
 - Open or expose ports on the machine to the network in an insecure way.
-- Bypass or work around the code in any way. This code must be trustworthy.
+- Bypass or work around the code or its checks to make something work, for example by disabling certificate validation or confirmation prompts, or by skipping tests, linters or CI. This code must be trustworthy.
 
 ## Commits and PRs
 - Never add yourself as a co-author of commits or PRs, and never mention yourself in commit messages.
